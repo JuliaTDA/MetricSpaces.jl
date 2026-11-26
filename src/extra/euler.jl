@@ -26,42 +26,176 @@ function _euler_thresholds(thresholds)
     return t
 end
 
-# Vertex lower-star cubical convention, matching TDARipserer.Cubical. A cell
-# exists only when all of its corner vertices belong to the mask.
-function _cubical_events(values, mask; max_cells=10_000_000)
+function _cubical_shape(values, mask, max_cells)
     size(values) == size(mask) || throw(ArgumentError("mask and values must have equal shape"))
-    ndims(values)>0 && !isempty(values) || throw(ArgumentError("nonempty array required"))
-    all(isfinite, values[mask]) || throw(ArgumentError("included vertex values must be finite"))
+    axes(values) == axes(mask) || throw(ArgumentError("mask and values must have equal axes"))
+    ndims(values) > 0 && !isempty(values) || throw(ArgumentError("nonempty array required"))
     shape = 2 .* size(values) .- 1
     prod(big.(shape)) <= max_cells || throw(ArgumentError("max_cells exceeded"))
-    events = Float64[]; weights = Int[]
+    return shape
+end
+
+function _check_cubical_values(values, mask)
+    for i in eachindex(values, mask)
+        mask[i] && !isfinite(values[i]) &&
+            throw(ArgumentError("included vertex values must be finite"))
+    end
+    return nothing
+end
+
+# A cell exists only when all its corners belong to the vertex mask.
+function _foreach_cubical_event(visit, values, mask, shape)
     for root in CartesianIndices(shape)
         ranges = ntuple(ndims(values)) do k
             r = root[k]
-            isodd(r) ? ((r+1)÷2:(r+1)÷2) : (r÷2:r÷2+1)
+            lo = firstindex(values, k) + (r - 1) ÷ 2
+            lo:(lo + iseven(r))
         end
         corners = CartesianIndices(ranges)
         all(i -> mask[i], corners) || continue
-        push!(events, maximum(values[i] for i in corners))
-        push!(weights, iseven(count(iseven, Tuple(root))) ? 1 : -1)
+        grade = Float64(maximum(values[i] for i in corners))
+        visit(grade, iseven(count(iseven, Tuple(root))) ? 1 : -1)
+    end
+    return nothing
+end
+
+function _cubical_events(values, mask; max_cells=10_000_000)
+    shape = _cubical_shape(values, mask, max_cells)
+    _check_cubical_values(values, mask)
+    events = Float64[]
+    weights = Int[]
+    _foreach_cubical_event(values, mask, shape) do grade, weight
+        push!(events, grade)
+        push!(weights, weight)
     end
     return events, weights
 end
 
+@inline function _euler_jump!(jumps, thresholds, grade, weight)
+    # Signed zeros are equal for sublevel inclusion, matching grade <= threshold.
+    j = searchsortedfirst(thresholds, grade; lt=(<))
+    j <= length(jumps) && (jumps[j] += weight)
+    return nothing
+end
+
+function _sample_euler_events!(jumps, thresholds, events, weights)
+    for (grade, weight) in zip(events, weights)
+        _euler_jump!(jumps, thresholds, grade, weight)
+    end
+    cumsum!(jumps, jumps)
+    return nothing
+end
+
 """
-    cubical_ecc(values; thresholds=sort(unique(vec(values))), mask=trues(size(values)))
+    cubical_ecc(values; thresholds=nothing, mask=trues(size(values)), device=:auto)
 
 Euler characteristic of the vertex lower-star cubical sublevel complex. A cell
-enters at the maximum of its vertices and contributes (-1)^dimension. This is
-the same convention as TDARipserer.Cubical, not a union of closed pixel boxes.
-Mask-false vertices and incident cells are excluded. Returns `EulerCurve`.
+enters at the maximum of its vertices and contributes (-1)^dimension. The
+convention matches TDARipserer.Cubical. Mask-false vertices and their incident
+cells are excluded. By default the thresholds are the included vertex grades,
+or `[0.0]` for an entirely masked array. Returns `EulerCurve`.
+
+For UInt8 matrices on the host, `device=:cpu` uses the CPU histogram and
+`device=:gpu` uses CUDA when its optional extension is loaded and functional.
+`device=:auto` can use the CUDA extension for large images when it is loaded.
+Other element types and dimensions use the CPU.
 """
 function cubical_ecc(values::AbstractArray{<:Real}; thresholds=nothing,
-        mask::AbstractArray{Bool}=trues(size(values)), max_cells=10_000_000)
-    events, weights = _cubical_events(values, mask; max_cells=max_cells)
-    t = _euler_thresholds(isnothing(thresholds) ?
-        (isempty(events) ? [0.0] : sort!(unique(events))) : thresholds)
-    return EulerCurve(t,[sum(weights[j] for j in eachindex(events) if events[j]<=x; init=0) for x in t])
+        mask::AbstractArray{Bool}=trues(size(values)), max_cells=10_000_000, device::Symbol=:auto)
+    device in (:auto, :cpu) ||
+        throw(ArgumentError("device must be :auto or :cpu for this array type"))
+    shape = _cubical_shape(values, mask, max_cells)
+    _check_cubical_values(values, mask)
+    if isnothing(thresholds)
+        grades = sort!(unique!(Float64[values[i] for i in eachindex(values, mask) if mask[i]]))
+        thresholds = isempty(grades) ? [0.0] : grades
+    end
+    t = _euler_thresholds(thresholds)
+    jumps = zeros(Int, length(t))
+    _foreach_cubical_event(values, mask, shape) do grade, weight
+        _euler_jump!(jumps, t, grade, weight)
+    end
+    return EulerCurve(t, cumsum!(jumps, jumps))
+end
+
+function cubical_ecc(values::AbstractMatrix{UInt8}; thresholds=nothing,
+        mask::AbstractArray{Bool}=trues(size(values)), max_cells=10_000_000, device::Symbol=:auto)
+    device in (:auto, :cpu, :gpu) ||
+        throw(ArgumentError("device must be :auto, :cpu, or :gpu"))
+    _cubical_shape(values, mask, max_cells)
+    t = isnothing(thresholds) ? _uint8_euler_thresholds(values, mask) : _euler_thresholds(thresholds)
+    bins = _uint8_histogram(values, mask, device)
+    cumsum!(bins, bins)
+    return EulerCurve(t, [x < 0 ? 0 : bins[1 + floor(Int, min(255, x))] for x in t])
+end
+
+function _uint8_histogram(values, mask, device)
+    # The device uses signed 32-bit bins and contributes at most four
+    # increments or decrements per pixel.
+    fits_gpu = length(values) <= typemax(Int32) ÷ 4
+    if fits_gpu && (device === :gpu ||
+            (device === :auto && _prefer_gpu_euler(values, mask)))
+        cuda = isdefined(Base, :get_extension) ? Base.get_extension(@__MODULE__, :MetricSpacesCUDAExt) : nothing
+        if cuda !== nothing && cuda.available()
+            return cuda.euler_bins(values, mask)
+        end
+    end
+    device === :gpu &&
+        throw(ArgumentError("GPU histogram requires a functional CUDA extension and a supported image size"))
+    return _uint8_euler_bins(values, mask)
+end
+
+_prefer_gpu_euler(values, mask) =
+    values isa Matrix{UInt8} && mask isa Union{Matrix{Bool},BitMatrix} &&
+        length(values) >= 262_144
+
+function _uint8_euler_thresholds(values, mask)
+    present = falses(256)
+    @inbounds for i in eachindex(values, mask)
+        mask[i] && (present[1 + Int(values[i])] = true)
+    end
+    grades = Float64[i - 1 for i in eachindex(present) if present[i]]
+    return isempty(grades) ? [0.0] : grades
+end
+
+function _uint8_euler_bins(values, mask)
+    cols = size(values, 2)
+    jobs = min(Threads.nthreads(), cols)
+    if jobs == 1 || length(values) < 65_536
+        bins = zeros(Int, 256)
+        _uint8_euler_columns!(bins, values, mask, axes(values, 2))
+        return bins
+    end
+    histograms = zeros(Int, 256, jobs)
+    Threads.@threads for job in 1:jobs
+        offset = firstindex(values, 2) - 1
+        lo = offset + div((job - 1) * cols, jobs) + 1
+        hi = offset + div(job * cols, jobs)
+        _uint8_euler_columns!(view(histograms, :, job), values, mask, lo:hi)
+    end
+    return vec(sum(histograms; dims=2))
+end
+
+function _uint8_euler_columns!(bins, values, mask, cols)
+    first_row, first_col = firstindex(values, 1), firstindex(values, 2)
+    @inbounds for j in cols, i in axes(values, 1)
+        mask[i, j] || continue
+        pixel = values[i, j]
+        bins[1 + Int(pixel)] += 1
+        has_left = i > first_row && mask[i - 1, j]
+        has_above = j > first_col && mask[i, j - 1]
+        if has_left
+            bins[1 + Int(max(pixel, values[i - 1, j]))] -= 1
+        end
+        if has_above
+            bins[1 + Int(max(pixel, values[i, j - 1]))] -= 1
+        end
+        if has_left && has_above && mask[i - 1, j - 1]
+            grade = max(pixel, values[i - 1, j], values[i, j - 1], values[i - 1, j - 1])
+            bins[1 + Int(grade)] += 1
+        end
+    end
+    return nothing
 end
 
 """
@@ -100,7 +234,10 @@ function _euler_result(D,events,thresholds,n_thresholds)
         thresholds = range(lo,hi; length=n_thresholds)
     end
     t = _euler_thresholds(thresholds)
-    C = [sum(w[j] for j in eachindex(b) if b[j]<=x; init=0) for x in t, (b,w) in events]
+    C = zeros(Int, length(t), length(events))
+    for (j, (births, weights)) in enumerate(events)
+        _sample_euler_events!(view(C, :, j), t, births, weights)
+    end
     return EulerTransform(t,D,C,events)
 end
 

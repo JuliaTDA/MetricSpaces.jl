@@ -1,5 +1,5 @@
 """
-    distance_to_measure(X::S, Y::S; d=dist_euclidean, k::Integer=5, summary_function=maximum) where {S <: MetricSpace{T}}
+    distance_to_measure(X::S, Y::S; d=dist_euclidean, k::Integer=5, summary_function=maximum, backend=:auto) where {S <: MetricSpace{T}}
 
 Computes a measure of distance from each point in the metric space `X` to the metric space `Y`. For each point in `X`, the function calculates the distances to the `k` nearest neighbors in `Y` using the provided distance function `d` (default is `dist_euclidean`). The resulting distances are summarized using the specified `summary_function` (default is `maximum`).
 
@@ -14,7 +14,12 @@ Computes a measure of distance from each point in the metric space `X` to the me
 - A vector of summarized distances for each point in `X`.
 
 # Notes
-- The computation is parallelized using `Threads.@threads` for improved performance.
+- `backend=:auto` uses a KD tree for eligible low-dimensional Euclidean clouds
+  when the number of queries and the neighbor count justify indexing.
+  `backend=:brute` always scans the reference cloud. `backend=:indexed` requests
+  a KD tree for finite Float64 or Float32 Euclidean spaces.
+- A query coinciding with a reference point includes it as a zero-distance
+  neighbor. If `k` exceeds the reference size, all reference points are used.
 - The function assumes that the input metric spaces `X` and `Y` are compatible with the provided distance function `d`.
 
 """
@@ -23,8 +28,11 @@ function distance_to_measure(
     d=dist_euclidean,
     k::Integer=5,
     summary_function=maximum,
+    backend::Symbol=:auto,
 ) where {S <: MetricSpace{T} where {T}}
     @assert k > 0 "k must be a positive integer"
+    backend in (:auto, :brute, :indexed) ||
+        throw(ArgumentError("backend must be :auto, :brute, or :indexed"))
 
     m = length(X)
     n = length(Y)
@@ -38,7 +46,22 @@ function distance_to_measure(
         return s
     end
 
-    k_eff = min(n, Int(k))
+    k_eff = Int(min(n, k))
+    m == 0 && return s
+    if backend !== :brute && d isa Euclidean && X isa EuclideanSpace
+        dim = length(first(X))
+        if backend === :indexed || _dtm_prefers_index(m, n, dim, k_eff)
+            if _dtm_safe_coordinates(X, Y, dim)
+                if k_eff < n
+                    return _indexed_distances!(s, X, Y, d, k_eff, summary_function)
+                end
+                # With every reference point requested the tree cannot prune.
+                backend = :brute
+            end
+        end
+    end
+    backend === :indexed &&
+        throw(ArgumentError("indexed search requires a supported finite Euclidean space"))
 
     if nthreads() == 1
         @inbounds for i ∈ 1:m
@@ -51,6 +74,57 @@ function distance_to_measure(
     end
 
     s
+end
+
+function _dtm_prefers_index(queries, reference_size, dim, k)
+    return 1 <= dim <= 8 && queries >= 128 && reference_size >= 512 &&
+        k <= min(64, reference_size ÷ 8)
+end
+
+_dtm_safe_coordinates(X, Y, dim) = false
+
+function _dtm_safe_coordinates(X::EuclideanSpace{N,T}, Y, dim) where {N,T<:Union{Float32,Float64}}
+    dim > 0 || return false
+    # Keep squared distances and the KD tree's bounding-box arithmetic finite.
+    limit = sqrt(floatmax(T) / dim) / 4
+    within_bounds(point) = all(x -> abs(x) <= limit, point)
+    return all(within_bounds, Y) && (X === Y || all(within_bounds, X))
+end
+
+function _indexed_distances!(result, X, Y, metric, k, summary)
+    tree = KDTree(Y, metric)
+    jobs = min(nthreads(), length(result))
+    if jobs == 1
+        _indexed_distance_batch!(result, X, Y, tree, metric, k, summary, eachindex(result))
+    else
+        Threads.@threads for job in 1:jobs
+            first = div((job - 1) * length(result), jobs) + 1
+            last = div(job * length(result), jobs)
+            _indexed_distance_batch!(result, X, Y, tree, metric, k, summary, first:last)
+        end
+    end
+    return result
+end
+
+function _indexed_distance_batch!(result, X, Y, tree, metric, k, summary, indices)
+    ids = Vector{Int}(undef, k)
+    distances = Vector{Float64}(undef, k)
+    coordinate_type = eltype(eltype(Y))
+    search_distances = coordinate_type === Float64 ? distances : similar(distances, coordinate_type)
+    reusable = summary === maximum || summary === minimum || summary === mean || summary === sum
+    for i in indices
+        x = X[i]
+        knn!(ids, search_distances, tree, x, k)
+        # Use the public metric arithmetic and preserve the sorted summary input.
+        for j in eachindex(ids)
+            distances[j] = metric(x, Y[ids[j]])
+        end
+        sort!(distances)
+        # A user-provided summary can keep or mutate its input.
+        sample = reusable ? distances : copy(distances)
+        result[i] = summary(k <= 32 || reusable ? sample : view(sample, :))
+    end
+    return nothing
 end
 
 function _k_neighbors_summary(x, Y::MetricSpace, d, k::Int, summary_function)

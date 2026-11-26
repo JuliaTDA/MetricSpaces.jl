@@ -2,7 +2,12 @@
 
 julia_version = "1.12.5"
 manifest_format = "2.0"
-project_hash = "ffe4fc2a6b1cfc59aee11b17bb2985636085a22a"
+project_hash = "5175e6097d2c0b5161fe0be542f9d432b45fef89"
+
+[[deps.AbstractTrees]]
+git-tree-sha1 = "2d9c9a55f9c93e8887ad391fbae72f8ef55e1177"
+uuid = "1520ce14-60c1-5f80-bbc7-55ef81b5835c"
+version = "0.4.5"
 
 [[deps.AliasTables]]
 deps = ["PtrArrays", "Random"]
@@ -172,15 +177,17 @@ uuid = "d6f4376e-aef5-505a-96c1-9c027394607a"
 version = "1.11.0"
 
 [[deps.MetricSpaces]]
-deps = ["DelimitedFiles", "Distances", "Downloads", "Graphs", "ProgressMeter", "Random", "SparseArrays", "StaticArrays", "Statistics", "StatsBase"]
+deps = ["DelimitedFiles", "Distances", "Downloads", "Graphs", "NearestNeighbors", "ProgressMeter", "Random", "SparseArrays", "StaticArrays", "Statistics", "StatsBase"]
 path = "."
 uuid = "737298cd-3e4b-40c4-a4ce-863151543a8d"
 version = "0.2.0"
 
     [deps.MetricSpaces.extensions]
+    MetricSpacesCUDAExt = "CUDA"
     MetricSpacesMLJExt = "MLJModelInterface"
 
     [deps.MetricSpaces.weakdeps]
+    CUDA = "052768ef-5323-5732-b1bb-66c8b64840ba"
     MLJModelInterface = "e80e1ace-859a-464e-9ed9-23947d8ae3ea"
 
 [[deps.Missings]]
@@ -196,6 +203,12 @@ version = "1.11.0"
 [[deps.MozillaCACerts_jll]]
 uuid = "14a3606d-f60d-562e-9121-12d972cd8159"
 version = "2025.11.4"
+
+[[deps.NearestNeighbors]]
+deps = ["AbstractTrees", "Distances", "StaticArrays"]
+git-tree-sha1 = "576eb4656529c12e77a46b17c23103dfba9fa570"
+uuid = "b8a86587-4115-5ab1-83bc-aa920d37bbce"
+version = "0.4.29"
 
 [[deps.NetworkOptions]]
 uuid = "ca575930-c2e3-43a9-ace4-1e988b2c1908"

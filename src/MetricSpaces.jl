@@ -1,6 +1,7 @@
 module MetricSpaces
 
 using Distances
+using NearestNeighbors: KDTree, knn!
 using Base.Threads
 using StatsBase: mean, median
 using ProgressMeter
