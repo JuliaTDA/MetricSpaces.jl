@@ -59,8 +59,9 @@ and the resulting space is constructed from the collection of these points.
 
 # Example
 """
-function EuclideanSpace(M::Matrix{T}) where {T}    
-    EuclideanSpace(Vector.(eachcol(M)))
+function EuclideanSpace(M::Matrix{T}) where {T}
+    size(M, 2) > 0 || throw(ArgumentError("a point matrix must have at least one column"))
+    return map(SVector{size(M, 1),T}, eachcol(M))
 end
 
 """

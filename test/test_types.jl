@@ -16,5 +16,11 @@
         M = rand(10, 10)
         X = EuclideanSpace(M)
         @test M == as_matrix(X)
+        original = X[1]
+        M[1, 1] = -1
+        @test X[1] == original
+        @test EuclideanSpace(zeros(Int, 0, 3)) == [Int[], Int[], Int[]]
+        @test EuclideanSpace(Number[1 1.5; 2 3]) == [[1, 2], [1.5, 3]]
+        @test_throws ArgumentError EuclideanSpace(zeros(3, 0))
     end
 end
