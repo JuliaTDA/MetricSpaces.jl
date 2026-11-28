@@ -8,6 +8,8 @@ Notable changes to MetricSpaces are recorded here.
 - Skip sorting the indexed nearest-neighbor distances when the summary is
   the built-in minimum or maximum.
 - Copy point-matrix columns directly into static vectors.
+- Share the Float64 Euclidean distance calculation between indexed queries
+  and ToMATo's supplied radius neighbors.
 
 - Add vertex-cubical ECC, simplicial/cubical ECT, exact centered SECT integrals,
   direction sampling and stable-order Euler tables.

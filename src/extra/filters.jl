@@ -113,17 +113,31 @@ function _indexed_distance_batch!(result, X, Y, tree, metric, k, summary, indice
     search_distances = coordinate_type === Float64 ? distances : similar(distances, coordinate_type)
     is_extremum = summary === maximum || summary === minimum
     reusable = is_extremum || summary === mean || summary === sum
+    shared_metric = coordinate_type === Float64 && length(first(Y)) <= 4 && metric == Euclidean()
     for i in indices
         x = X[i]
         knn!(ids, search_distances, tree, x, k)
-        # Use the public metric arithmetic and preserve the sorted summary input.
-        for j in eachindex(ids)
-            distances[j] = metric(x, Y[ids[j]])
+        if shared_metric
+            _dtm_neighbor_distances!(distances, x, Y, ids, metric)
+        else
+            for j in eachindex(ids)
+                distances[j] = metric(x, Y[ids[j]])
+            end
         end
         is_extremum || sort!(distances)
         # A user-provided summary can keep or mutate its input.
         sample = reusable ? distances : copy(distances)
         result[i] = summary(k <= 32 || reusable ? sample : view(sample, :))
+    end
+    return nothing
+end
+
+# Keep the distance reduction independent of where a neighbor falls in a batch.
+@noinline _dtm_neighbor_distance(metric, x, y) = metric(x, y)
+
+function _dtm_neighbor_distances!(distances, x, Y, ids, metric)
+    for j in eachindex(ids)
+        distances[j] = _dtm_neighbor_distance(metric, x, Y[ids[j]])
     end
     return nothing
 end
