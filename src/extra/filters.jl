@@ -111,7 +111,8 @@ function _indexed_distance_batch!(result, X, Y, tree, metric, k, summary, indice
     distances = Vector{Float64}(undef, k)
     coordinate_type = eltype(eltype(Y))
     search_distances = coordinate_type === Float64 ? distances : similar(distances, coordinate_type)
-    reusable = summary === maximum || summary === minimum || summary === mean || summary === sum
+    is_extremum = summary === maximum || summary === minimum
+    reusable = is_extremum || summary === mean || summary === sum
     for i in indices
         x = X[i]
         knn!(ids, search_distances, tree, x, k)
@@ -119,7 +120,7 @@ function _indexed_distance_batch!(result, X, Y, tree, metric, k, summary, indice
         for j in eachindex(ids)
             distances[j] = metric(x, Y[ids[j]])
         end
-        sort!(distances)
+        is_extremum || sort!(distances)
         # A user-provided summary can keep or mutate its input.
         sample = reusable ? distances : copy(distances)
         result[i] = summary(k <= 32 || reusable ? sample : view(sample, :))

@@ -5,6 +5,8 @@ Notable changes to MetricSpaces are recorded here.
 ## Unreleased
 
 - Restore multithreaded distance, neighborhood, and density calculations using Julia's thread scheduler.
+- Skip sorting the indexed nearest-neighbor distances when the summary is
+  the built-in minimum or maximum.
 
 - Add vertex-cubical ECC, simplicial/cubical ECT, exact centered SECT integrals,
   direction sampling and stable-order Euler tables.
