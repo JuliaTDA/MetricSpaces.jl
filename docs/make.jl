@@ -14,6 +14,7 @@ makedocs(;
     pages = [
         "Home" => "index.md",
         "Getting Started" => "getting_started.md",
+        "Folded channel" => "folded_channel.md",
         "Mathematical Background" => "mathematical_background.md",
         "Transformations and geodesics" => "transformations.md",
         "Nerves of covers" => "nerves.md",

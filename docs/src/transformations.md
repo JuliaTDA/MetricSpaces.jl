@@ -47,3 +47,6 @@ G = geodesic_distance(X; k=2)
 Here the graph follows the four sides of a square, so opposite corners are distance 2 along its edges. This is an approximation from the observed sample, not an exact manifold geodesic.
 
 Choose `k` large enough to connect the intended structure, but small enough to avoid shortcuts between nearby folds. Disconnected components produce `Inf`; inspect `all(isfinite, G)` before downstream use. The result is an `n × n` dense matrix, and all-pairs shortest paths can be expensive. For a singleton the diagonal is zero; use meaningful positive `k` on larger clouds.
+
+See the [folded-channel example](folded_channel.md) for a visual comparison of
+how two choices of `k` change the same query neighborhood.

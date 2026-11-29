@@ -52,6 +52,7 @@ export default defineConfig({
           { text: 'Home', link: '/' },
           { text: 'Mathematical Background', link: '/mathematical_background' },
           { text: 'Getting Started', link: '/getting_started' },
+          { text: 'Folded channel', link: '/folded_channel' },
           { text: 'Core Types', link: '/types' },
           { text: 'Distance Functions', link: '/distances' },
           { text: 'Metric Balls', link: '/balls' },
