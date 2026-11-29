@@ -1,8 +1,22 @@
+```@raw html
+<script setup>
+import foldedChannelFigure from './assets/folded-channel.png'
+</script>
+```
+
 # MetricSpaces.jl
 
 MetricSpaces provides the geometry layer of JuliaTDA: represent observations, choose a distance, ask which observations are nearby, and build small summaries that retain their relationships. It also provides Euler characteristic transforms and binary-image filtrations.
 
 A point can be a numerical coordinate vector or an object such as a string. The distance is passed to an operation; it is not stored in the point cloud. This makes it easy to compare the same observations using different geometries.
+
+```@raw html
+<a href="./folded_channel"><img :src="foldedChannelFigure" width="1620" height="660" alt="Compare straight-line and graph neighborhoods on a folded channel"></a>
+```
+
+[Explore distances across a folded channel](folded_channel.md). The same
+query and radius include or exclude a point across the fold depending on
+how the connections are defined.
 
 ## A small cloud, three useful questions
 
@@ -22,6 +36,7 @@ The first query finds a local neighborhood. The second returns indices of landma
 | Your goal | Start here |
 |---|---|
 | Install the package and learn the data layout | [Getting Started](@ref) |
+| Diagnose a shortcut across a fold | [Folded channel](folded_channel.md) |
 | Understand the mathematical conventions | [Mathematical Background](@ref) |
 | Query neighbors or score unusual observations | [Neighborhoods and filters](@ref) |
 | Select representative observations | [Sampling Methods](@ref) |

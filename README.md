@@ -5,6 +5,12 @@
 
 Geometry, neighborhoods, landmark sampling, Euler transforms, and binary-image filtrations for Topological Data Analysis in Julia.
 
+[![Neighborhoods under straight-line and graph distances on a folded channel.](docs/src/assets/folded-channel.png)](docs/src/folded_channel.md)
+
+[Follow the folded-channel example](docs/src/folded_channel.md) to see when a
+neighbor graph takes a shortcut across a fold, with runnable code and the
+distance reported under each choice. [Julia source](docs/src/assets/folded-channel.jl)
+
 ## Installation
 
 Use sibling source checkouts; these packages may not resolve through the General registry. From their parent directory:
