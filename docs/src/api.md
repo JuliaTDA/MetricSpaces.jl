@@ -85,6 +85,12 @@ module_rips_tower
 module_rips_scale
 ```
 
+## Rips model size certificates
+
+```@docs
+rips_cup_size_bound
+```
+
 ## Cover nerves
 
 ```@autodocs

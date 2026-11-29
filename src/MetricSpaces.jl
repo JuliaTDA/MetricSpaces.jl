@@ -75,6 +75,9 @@ export
 include("extra/module_rips.jl")
 export module_rips_tower, module_rips_scale
 
+include("extra/rips_cup.jl")
+export rips_cup_size_bound
+
 include("extra/nerve.jl");
 export
     nerve_1d,
