@@ -77,6 +77,10 @@ function pairwise_distance(
     (m == 0 || n == 0) && return s
 
     N2 = reduce(hcat, N)
+    if !show_progress && d isa Euclidean && min(m, n) >= 512 &&
+            eltype(eltype(M)) <: Union{Float32,Float64} && length(first(M)) <= 16
+        return _pairwise_euclidean_columns!(s, M, N2, d)
+    end
 
     p = Progress(m; enabled=show_progress)
 
@@ -94,6 +98,28 @@ function pairwise_distance(
     end
 
     s
+end
+
+@inline function _pairwise_euclidean_column!(result, points, reference, distance, column)
+    point = @view reference[:, column]
+    # Keep the same metric evaluation and traverse the output contiguously.
+    @inbounds for row in eachindex(points)
+        result[row, column] = distance(points[row], point)
+    end
+    return nothing
+end
+
+function _pairwise_euclidean_columns!(result, points, reference, distance)
+    if nthreads() == 1
+        for column in axes(result, 2)
+            _pairwise_euclidean_column!(result, points, reference, distance, column)
+        end
+    else
+        Threads.@threads for column in axes(result, 2)
+            _pairwise_euclidean_column!(result, points, reference, distance, column)
+        end
+    end
+    return result
 end
 
 """

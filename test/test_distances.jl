@@ -9,6 +9,23 @@
         ]
     end
 
+    @testset "Column-ordered Euclidean distance matrices" begin
+        rng = MetricSpaces.Random.Xoshiro(905743)
+        for (T, dimension) in ((Float64, 1), (Float64, 3), (Float64, 9),
+                               (Float64, 16), (Float32, 3), (Float32, 8))
+            a = rand(rng, T, dimension, 513)
+            b = rand(rng, T, dimension, 519)
+            a[1, 1] = -zero(T)
+            b[1, 2] = T(Inf)
+            X, Y = EuclideanSpace(a), EuclideanSpace(b)
+            reference = Matrix{Float64}(undef, length(X), length(Y))
+            for row in eachindex(X)
+                MetricSpaces.colwise!(dist_euclidean, view(reference, row, :), X[row], b)
+            end
+            @test isequal(pairwise_distance(X, Y, dist_euclidean), reference)
+        end
+    end
+
     @testset "pairwise_distance_summary" begin
         M = EuclideanSpace([[0, 0], [0, 1], [1, 0]])
         N = EuclideanSpace([[1, 1]])
