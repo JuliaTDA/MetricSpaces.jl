@@ -149,11 +149,23 @@ _prefer_gpu_euler(values, mask) =
     values isa Matrix{UInt8} && mask isa Union{Matrix{Bool},BitMatrix} &&
         length(values) >= 262_144
 
-function _uint8_euler_thresholds(values, mask)
-    present = falses(256)
-    @inbounds for i in eachindex(values, mask)
+function _mark_uint8_grades!(present, values, mask, indices)
+    @inbounds for i in indices
         mask[i] && (present[1 + Int(values[i])] = true)
     end
+    return nothing
+end
+
+function _uint8_euler_thresholds(values, mask)
+    present = falses(256)
+    indices = eachindex(values, mask)
+    if length(values) >= 65_536
+        # Skip the rest of the image once every possible byte grade is present.
+        _mark_uint8_grades!(present, values, mask, Iterators.take(indices, 4096))
+        all(present) && return collect(0.0:255.0)
+        indices = Iterators.drop(indices, 4096)
+    end
+    _mark_uint8_grades!(present, values, mask, indices)
     grades = Float64[i - 1 for i in eachindex(present) if present[i]]
     return isempty(grades) ? [0.0] : grades
 end

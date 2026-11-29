@@ -23,6 +23,26 @@ import MLJModelInterface as MMI
     @test_throws ArgumentError cubical_ecc([0,1];thresholds=[1,0])
 end
 
+@testset "Byte image grades from a prefix and a masked tail" begin
+    image = repeat(reshape(collect(UInt8(0):UInt8(255)), 256, 1), 1, 256)
+    full = cubical_ecc(image; device=:cpu)
+    @test full.thresholds == collect(0.0:255.0)
+    @test full.values == ones(Int, 256)
+
+    image[256, :] .= 0
+    image[end] = 255
+    mask = trues(size(image))
+    mask[255, :] .= false
+    sparse = cubical_ecc(image; mask, device=:cpu)
+    @test sparse.thresholds == [collect(0.0:253.0); 255.0]
+    explicit = cubical_ecc(image; mask, thresholds=sparse.thresholds, device=:cpu)
+    @test sparse.values == explicit.values
+
+    empty = cubical_ecc(image; mask=falses(size(image)), device=:cpu)
+    @test empty.thresholds == [0.0]
+    @test empty.values == [0]
+end
+
 @testset "Directional ECT and exact SECT" begin
     E=ect(reshape([0.,2.],1,2),Tuple[];directions=ones(1,1),thresholds=[-1.,0.,.7,2.,3.])
     @test E.values[:,1]==[0,1,1,2,2]
