@@ -72,6 +72,9 @@ export
     farthest_points_sample,
     random_sample;
 
+include("extra/module_rips.jl")
+export module_rips_tower, module_rips_scale
+
 include("extra/nerve.jl");
 export
     nerve_1d,

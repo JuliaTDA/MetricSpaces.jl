@@ -78,6 +78,13 @@ Public = true
 Private = false
 ```
 
+## Metric-module Rips towers
+
+```@docs
+module_rips_tower
+module_rips_scale
+```
+
 ## Cover nerves
 
 ```@autodocs
