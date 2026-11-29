@@ -107,3 +107,18 @@ end
     @test length(dens_auto) == 4
     @test all(d -> d > 0, dens_auto)
 end
+
+@testset "Spatially ordered indexed self queries" begin
+    rng = MetricSpaces.Random.Xoshiro(14982)
+    for T in (Float32, Float64)
+        coordinates = rand(rng, T, 3, 16_397)
+        coordinates[:, 2] .= coordinates[:, 1]
+        X = EuclideanSpace(coordinates)
+        for summary in (maximum, minimum, mean, sum)
+            reference = distance_to_measure(X, X; k=11,
+                summary_function=values -> summary(values), backend=:indexed)
+            @test isequal(distance_to_measure(X, X; k=11,
+                summary_function=summary, backend=:indexed), reference)
+        end
+    end
+end

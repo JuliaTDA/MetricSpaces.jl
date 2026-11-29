@@ -93,20 +93,29 @@ end
 
 function _indexed_distances!(result, X, Y, metric, k, summary)
     tree = KDTree(Y, metric)
+    # Queries near one another reuse the same tree paths. The reordered
+    # data and original indices already exist in the tree after building.
+    spatial_order = X === Y && length(result) >= 16_384 && tree.reordered &&
+        (summary === maximum || summary === minimum || summary === mean || summary === sum)
+    queries, order = spatial_order ? (tree.data, tree.indices) : (X, eachindex(result))
+    return _indexed_distances_in_order!(result, queries, Y, tree, metric, k, summary, order)
+end
+
+function _indexed_distances_in_order!(result, queries, Y, tree, metric, k, summary, order)
     jobs = min(nthreads(), length(result))
     if jobs == 1
-        _indexed_distance_batch!(result, X, Y, tree, metric, k, summary, eachindex(result))
+        _indexed_distance_batch!(result, queries, Y, tree, metric, k, summary, eachindex(result), order)
     else
         Threads.@threads for job in 1:jobs
             first = div((job - 1) * length(result), jobs) + 1
             last = div(job * length(result), jobs)
-            _indexed_distance_batch!(result, X, Y, tree, metric, k, summary, first:last)
+            _indexed_distance_batch!(result, queries, Y, tree, metric, k, summary, first:last, order)
         end
     end
     return result
 end
 
-function _indexed_distance_batch!(result, X, Y, tree, metric, k, summary, indices)
+function _indexed_distance_batch!(result, X, Y, tree, metric, k, summary, indices, order)
     ids = Vector{Int}(undef, k)
     distances = Vector{Float64}(undef, k)
     coordinate_type = eltype(eltype(Y))
@@ -127,7 +136,7 @@ function _indexed_distance_batch!(result, X, Y, tree, metric, k, summary, indice
         is_extremum || sort!(distances)
         # A user-provided summary can keep or mutate its input.
         sample = reusable ? distances : copy(distances)
-        result[i] = summary(k <= 32 || reusable ? sample : view(sample, :))
+        result[order[i]] = summary(k <= 32 || reusable ? sample : view(sample, :))
     end
     return nothing
 end
