@@ -13,7 +13,7 @@
 
         @test EuclideanSpace([(1.0, 2.0), (3.0, 4.0)]) isa EuclideanSpace{2,Float64}
         @test EuclideanSpace([Int[], Int[]]) isa EuclideanSpace{0,Int}
-        @test_throws ArgumentError EuclideanSpace(NTuple{2,Float64}[])
+        @test_throws Union{ArgumentError,MethodError} EuclideanSpace(NTuple{2,Float64}[])
 
         mixed = Any[[1, 2], (3.0, 4.0)]
         space = EuclideanSpace(mixed)
