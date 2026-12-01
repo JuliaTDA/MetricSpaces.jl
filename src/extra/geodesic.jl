@@ -108,29 +108,50 @@ end
 function _geodesic_distance(X, count, d, query::Union{_GeodesicAxisSearch,_GeodesicKDSearch}, sources)
     # The indexed paths are only used for finite, built-in metrics.
     label_type = length(X) <= typemax(Int32) ? Int32 : Int
-    offsets, adjacency = _geodesic_indexed_adjacency(X, count, d, query, label_type)
-    sources === nothing || return _geodesic_source_paths(offsets, adjacency, sources)
+    ranks = if query isa _GeodesicKDSearch && sources !== nothing &&
+               length(X) >= 16_384 && length(sources) >= 4
+        invperm(query.order)
+    else
+        nothing
+    end
+    offsets, adjacency = _geodesic_indexed_adjacency(X, count, d, query, label_type, ranks)
+    sources === nothing || return _geodesic_source_paths(offsets, adjacency, sources, ranks)
     components = _geodesic_components(offsets, adjacency)
     return _geodesic_paths(offsets, adjacency, length(components) > 1 ? components : nothing)
 end
 
-function _geodesic_indexed_adjacency(X, count, d, query, ::Type{I}) where {I}
+@inline _geodesic_rank(::Nothing, vertex) = vertex
+@inline _geodesic_rank(ranks, vertex) = @inbounds ranks[vertex]
+
+function _geodesic_indexed_adjacency(X, count, d, query, ::Type{I}, ranks=nothing) where {I}
     n = length(X)
     chosen = Matrix{I}(undef, count, n)
     offsets = zeros(Int, n + 1)
     offsets[1] = 1
+    if ranks !== nothing
+        # Nearby queries reuse the same branches and leaves. Keep the choices
+        # in input order for the subsequent reciprocal-edge pass.
+        @inbounds for i in query.order
+            ids = _geodesic_neighbors!(query, X, i, count, d)
+            for slot in 1:count
+                chosen[slot, i] = ids[slot]
+            end
+        end
+    end
     @inbounds for i in 1:n
-        ids = _geodesic_neighbors!(query, X, i, count, d)
+        u = _geodesic_rank(ranks, i)
+        ids = ranks === nothing ? _geodesic_neighbors!(query, X, i, count, d) : @view(chosen[:, i])
         for slot in 1:count
-            j = ids[slot]
+            j = Int(ids[slot])
             # If the lower origin already selected this edge, its forward
             # entry is still present in that column.
             if j == i || (j < i && _geodesic_has_forward_neighbor(chosen, j, I(i)))
                 chosen[slot, i] = 0
             else
                 chosen[slot, i] = j
-                offsets[i + 1] += 1
-                offsets[j + 1] += 1
+                v = _geodesic_rank(ranks, j)
+                offsets[u + 1] += 1
+                offsets[v + 1] += 1
             end
         end
     end
@@ -139,14 +160,18 @@ function _geodesic_indexed_adjacency(X, count, d, query, ::Type{I}) where {I}
     end
     adjacency = Vector{Tuple{Int,Float64}}(undef, offsets[end] - 1)
     next = copy(offsets)
-    @inbounds for i in 1:n, slot in 1:count
-        j = Int(chosen[slot, i])
-        j == 0 && continue
-        w = Float64(_dtm_neighbor_distance(d, X[i], X[j]))
-        adjacency[next[i]] = (j, w)
-        adjacency[next[j]] = (i, w)
-        next[i] += 1
-        next[j] += 1
+    @inbounds for i in 1:n
+        u = _geodesic_rank(ranks, i)
+        for slot in 1:count
+            j = Int(chosen[slot, i])
+            j == 0 && continue
+            v = _geodesic_rank(ranks, j)
+            w = Float64(_dtm_neighbor_distance(d, X[i], X[j]))
+            adjacency[next[u]] = (v, w)
+            adjacency[next[v]] = (u, w)
+            next[u] += 1
+            next[v] += 1
+        end
     end
     return offsets, adjacency
 end
@@ -383,18 +408,26 @@ function _geodesic_paths(offsets, adjacency, components=nothing)
     return D
 end
 
-function _geodesic_source_paths(offsets, adjacency, sources)
+function _geodesic_source_paths(offsets, adjacency, sources, ranks=nothing)
     n = length(offsets) - 1
     rows = length(sources)
     D = Matrix{Float64}(undef, rows, n)
     heap = Vector{Int}(undef, n)
     positions = zeros(Int, n)
-    # A single output row is contiguous and can serve as the work vector.
-    dist = rows == 1 ? vec(D) : Vector{Float64}(undef, n)
+    # A single output row in the original order can serve as the work vector.
+    direct = rows == 1 && ranks === nothing
+    dist = direct ? vec(D) : Vector{Float64}(undef, n)
     for (row, source) in enumerate(sources)
         fill!(dist, Inf)
-        _geodesic_dijkstra!(dist, offsets, adjacency, heap, positions, source)
-        rows == 1 || copyto!(@view(D[row, :]), dist)
+        _geodesic_dijkstra!(dist, offsets, adjacency, heap, positions, _geodesic_rank(ranks, source))
+        if ranks !== nothing
+            # Destinations remain in the input order in the returned matrix.
+            @inbounds for j in 1:n
+                D[row, j] = dist[ranks[j]]
+            end
+        elseif !direct
+            copyto!(@view(D[row, :]), dist)
+        end
     end
     return D
 end

@@ -19,6 +19,7 @@ Notable changes to MetricSpaces are recorded here.
 - Compute geodesic distances from selected origins with the `sources` keyword.
 - Use a balanced k-d tree for exact neighbor searches on large geodesic graphs.
 - Build the weighted adjacency directly for indexed geodesic neighbor searches.
+- Traverse large geodesic graphs in spatial order for batches of selected origins.
 
 - Add vertex-cubical ECC, simplicial/cubical ECT, exact centered SECT integrals,
   direction sampling and stable-order Euler tables.

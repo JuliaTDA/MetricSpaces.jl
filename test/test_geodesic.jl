@@ -88,6 +88,12 @@ using Random
         @test adjacency == [(2, 0.0), (3, 1.0), (1, 0.0), (1, 1.0), (4, 3.0),
                             (3, 3.0), (5, 5.0), (4, 5.0), (7, 1.0), (6, 1.0)]
         @test MetricSpaces._geodesic_components(offsets, adjacency) == [[1, 2, 3, 4, 5], [6, 7]]
+        ranks = [3, 2, 5, 7, 4, 1, 6]
+        sorted_offsets, sorted_edges = MetricSpaces._geodesic_indexed_adjacency(
+            points, 2, dist_euclidean, search, Int32, ranks)
+        sources = [4, 2, 6, 4]
+        @test isequal(MetricSpaces._geodesic_source_paths(sorted_offsets, sorted_edges, sources, ranks),
+                      MetricSpaces._geodesic_source_paths(offsets, adjacency, sources))
     end
 
     @testset "source rows preserve floating point path order" begin
