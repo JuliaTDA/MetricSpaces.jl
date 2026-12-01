@@ -14,6 +14,7 @@ Notable changes to MetricSpaces are recorded here.
   and ToMATo's supplied radius neighbors.
 - Reuse compact adjacency and a Dijkstra heap for geodesic distances, and
   prune low-dimensional Euclidean neighbor searches with exact axis bounds.
+- Restrict the geodesic distance matrix transpose to connected components.
 
 - Add vertex-cubical ECC, simplicial/cubical ECT, exact centered SECT integrals,
   direction sampling and stable-order Euler tables.

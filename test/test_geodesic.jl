@@ -59,4 +59,18 @@ using Random
         @test D[1, 4] == 1e16
         @test D[4, 1] == nextfloat(1e16)
     end
+
+    @testset "component transposition handles interleaved vertices" begin
+        offsets = [1, 2, 3, 5, 5, 7, 8, 9]
+        adjacency = [(3, 1e16), (6, 0.0), (1, 1e16), (5, 1.0),
+                     (3, 1.0), (7, 1.0), (2, 0.0), (5, 1.0)]
+        components = [[1, 3, 5, 7], [2, 6], [4]]
+        paths = MetricSpaces._geodesic_paths
+        D = paths(offsets, adjacency, components)
+        @test isequal(D, paths(offsets, adjacency))
+        @test D[1, 7] == 1e16
+        @test D[7, 1] == nextfloat(1e16)
+        @test D[2, 6] == D[6, 2] == D[4, 4] == 0.0
+        @test D[2, 4] == D[4, 7] == Inf
+    end
 end

@@ -1,5 +1,5 @@
 using SparseArrays
-using Graphs: dijkstra_shortest_paths, has_edge, neighbors
+using Graphs: connected_components, dijkstra_shortest_paths, has_edge, neighbors
 
 """
     geodesic_distance(X::MetricSpace; k::Int = 5, d = dist_euclidean) -> Matrix{Float64}
@@ -69,7 +69,8 @@ function _geodesic_distance(X, count, d, query)
         position[i] += 1
         position[j] += 1
     end
-    return _geodesic_paths(offsets, adjacency)
+    components = connected_components(g)
+    return _geodesic_paths(offsets, adjacency, length(components) > 1 ? components : nothing)
 end
 
 struct _GeodesicAxisSearch{T}
@@ -148,19 +149,31 @@ function _geodesic_neighbors!(search::_GeodesicAxisSearch, X, i, count, d)
     return ids
 end
 
-function _geodesic_paths(offsets, adjacency)
+function _geodesic_paths(offsets, adjacency, components=nothing)
     n = length(offsets) - 1
     D = Matrix{Float64}(undef, n, n)
     heap = Vector{Int}(undef, n)
     positions = zeros(Int, n)
-    for source in 1:n
-        dist = @view D[:, source]
-        fill!(dist, Inf)
-        _geodesic_dijkstra!(dist, offsets, adjacency, heap, positions, source)
-    end
     # Sources were written to contiguous columns. Return paths in the
     # original source-row order, even when reversed paths round differently.
-    _geodesic_transpose!(D)
+    if components === nothing
+        for source in 1:n
+            dist = @view D[:, source]
+            fill!(dist, Inf)
+            _geodesic_dijkstra!(dist, offsets, adjacency, heap, positions, source)
+        end
+        _geodesic_transpose!(D)
+    else
+        fill!(D, Inf)
+        for vertices in components
+            for source in vertices
+                dist = @view D[:, source]
+                _geodesic_dijkstra!(dist, offsets, adjacency, heap, positions, source)
+            end
+            # Cross-component entries are already Inf in both directions.
+            _geodesic_transpose!(D, vertices)
+        end
+    end
     return D
 end
 
@@ -234,16 +247,18 @@ end
     return nothing
 end
 
-function _geodesic_transpose!(D)
-    n = size(D, 1)
+function _geodesic_transpose!(D, vertices=axes(D, 1))
+    n = length(vertices)
     @inbounds for lo in 1:32:n
         hi = min(lo + 31, n)
         for j in lo:hi, i in (j + 1):hi
-            D[j, i], D[i, j] = D[i, j], D[j, i]
+            u, v = vertices[j], vertices[i]
+            D[u, v], D[v, u] = D[v, u], D[u, v]
         end
         for row in (hi + 1):32:n
             for j in lo:hi, i in row:min(row + 31, n)
-                D[j, i], D[i, j] = D[i, j], D[j, i]
+                u, v = vertices[j], vertices[i]
+                D[u, v], D[v, u] = D[v, u], D[u, v]
             end
         end
     end
