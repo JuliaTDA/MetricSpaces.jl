@@ -21,6 +21,10 @@ Notable changes to MetricSpaces are recorded here.
 - Build the weighted adjacency directly for indexed geodesic neighbor searches.
 - Traverse large geodesic graphs in spatial order for batches of selected origins.
 
+- Build metric-module Rips towers and count raw Rips faces from a hierarchy.
+- Certify Rips model size lower bounds from persistent cup powers.
+- Refine directed graphs with semi-reciprocal clustering.
+
 - Add vertex-cubical ECC, simplicial/cubical ECT, exact centered SECT integrals,
   direction sampling and stable-order Euler tables.
 - Support finite real weights per simplex in `ect`, with weighted output
