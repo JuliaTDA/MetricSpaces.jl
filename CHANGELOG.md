@@ -17,6 +17,7 @@ Notable changes to MetricSpaces are recorded here.
 - Restrict the geodesic distance matrix transpose to connected components.
 - Extend exact axis pruning to geodesic distances with the Manhattan metric.
 - Compute geodesic distances from selected origins with the `sources` keyword.
+- Use a balanced k-d tree for exact neighbor searches on large geodesic graphs.
 
 - Add vertex-cubical ECC, simplicial/cubical ECT, exact centered SECT integrals,
   direction sampling and stable-order Euler tables.

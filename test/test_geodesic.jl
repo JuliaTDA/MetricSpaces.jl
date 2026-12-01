@@ -66,6 +66,19 @@ using Random
         end
     end
 
+    @testset "tree neighbors preserve ties across splits" begin
+        points = EuclideanSpace([(Float32(i % 7), Float32(i ÷ 7 % 9),
+                                  ldexp(Float32(i % 3), -100)) for i in 1:257])
+        nearest = MetricSpaces.k_neighbors_ids
+        for metric in (dist_euclidean, dist_cityblock)
+            search = MetricSpaces._geodesic_kd_search(points, 9)
+            @test all(eachindex(points)) do i
+                MetricSpaces._geodesic_neighbors!(search, points, i, 9, metric) ==
+                    nearest(points, points[i], 9, metric)
+            end
+        end
+    end
+
     @testset "source rows preserve floating point path order" begin
         offsets = [1, 2, 4, 6, 7]
         adjacency = [(2, 1e16), (1, 1e16), (3, 1.0), (2, 1.0), (4, 1.0), (3, 1.0)]
