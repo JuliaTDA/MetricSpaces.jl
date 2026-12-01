@@ -12,6 +12,8 @@ Notable changes to MetricSpaces are recorded here.
 - Copy static floating-point coordinates directly when building point matrices.
 - Share the Float64 Euclidean distance calculation between indexed queries
   and ToMATo's supplied radius neighbors.
+- Reuse compact adjacency and a Dijkstra heap for geodesic distances, and
+  prune low-dimensional Euclidean neighbor searches with exact axis bounds.
 
 - Add vertex-cubical ECC, simplicial/cubical ECT, exact centered SECT integrals,
   direction sampling and stable-order Euler tables.
