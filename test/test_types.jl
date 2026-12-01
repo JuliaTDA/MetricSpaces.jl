@@ -24,6 +24,7 @@
     end
 
     @testset "as_matrix" begin
+        using StaticArrays: SVector
         M = rand(10, 10)
         X = EuclideanSpace(M)
         @test M == as_matrix(X)
@@ -42,5 +43,9 @@
             matrix[1, 1] = one(T)
             @test isequal(points[1][1], -zero(T))
         end
+
+        T = Union{Float32,Float64}
+        points = [SVector{2,T}(1f0, 2.0), SVector{2,T}(3.0, 4f0)]
+        @test isequal(as_matrix(points), reduce(hcat, points))
     end
 end
