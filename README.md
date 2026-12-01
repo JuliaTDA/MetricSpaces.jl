@@ -45,6 +45,7 @@ Matrix columns are observations. `ball_ids` uses strict distance `< radius`. `ep
 - [Datasets](docs/src/datasets.md): generator catalogue and actual sampling conventions.
 - [Euler transforms and image filtrations](docs/src/euler_images.md): executable cubical/simplicial and binary-image examples.
 - [Troubleshooting](docs/src/troubleshooting.md) and [API reference](docs/src/api.md).
+- [Rips compression on 192 points](examples/04_module_rips_compression.jl) counts the exact faces at one diameter and constructs a certified approximate tower across all scales.
 
 The [documentation site](https://juliatda.github.io/MetricSpaces.jl/) renders these guides. The source Markdown links above also work in a checkout.
 

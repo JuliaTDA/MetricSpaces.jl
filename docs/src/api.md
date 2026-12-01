@@ -78,6 +78,42 @@ Public = true
 Private = false
 ```
 
+## Metric-module Rips towers
+
+```@docs
+module_rips_tower
+module_rips_face_count
+module_rips_scale
+```
+
+## Rips model size certificates
+
+```@docs
+rips_cup_size_bound
+```
+
+## Semi-reciprocal clustering of directed graphs
+
+The directed four-cycle splits into opposite pairs in the first two-hop round.
+Neither pair retains any non-loop edges in its induced graph, so the second
+round splits both pairs into singletons.
+
+```@example semireciprocal
+using Graphs, MetricSpaces
+g = SimpleDiGraph(4)
+for u in 1:4
+    add_edge!(g, u, mod1(u + 1, 4))
+end
+result = semireciprocal_clustering(g; hops=2)
+@assert result == (blocks=[[1], [2], [3], [4]], depth=2)
+@assert result.depth == semireciprocal_depth_bound(4, 2)
+```
+
+```@docs
+semireciprocal_clustering
+semireciprocal_depth_bound
+```
+
 ## Cover nerves
 
 ```@autodocs
