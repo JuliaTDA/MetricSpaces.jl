@@ -84,6 +84,15 @@ function _module_geometry(D::AbstractMatrix{T}, children, leaves, n) where {T}
     return contact, owner
 end
 
+function _validated_module_hierarchy(D, merges)
+    Base.require_one_based_indexing(D)
+    n = size(D, 1)
+    n > 0 && n == size(D, 2) || throw(ArgumentError("expected a nonempty square metric matrix"))
+    children, leaves, parent = _module_tree(n, merges)
+    contact, owner = _module_geometry(D, children, leaves, n)
+    return children, leaves, parent, contact, owner
+end
+
 function _module_faces!(record, D, leaves, children, stop, face, next, birth)
     for i in next:length(children)
         u = children[i]
@@ -153,11 +162,8 @@ julia> tower.presentation_size
 ```
 """
 function module_rips_tower(D::AbstractMatrix{T}, merges) where {T<:Real}
-    Base.require_one_based_indexing(D)
+    children, leaves, parent, contact, owner = _validated_module_hierarchy(D, merges)
     n = size(D, 1)
-    n > 0 && n == size(D, 2) || throw(ArgumentError("expected a nonempty square metric matrix"))
-    children, leaves, parent = _module_tree(n, merges)
-    contact, owner = _module_geometry(D, children, leaves, n)
     total = length(children)
     records = Dict{T, ModuleRipsEvent{T}}()
     record(d) = get!(records, d) do
@@ -190,6 +196,82 @@ end
 function module_rips_tower(points::AbstractVector, distance, merges)
     isempty(points) && throw(ArgumentError("expected a nonempty point collection"))
     return module_rips_tower([distance(x,y) for x in points, y in points], merges)
+end
+
+# Count weighted cliques, including the empty clique. At a mixed quotient,
+# partition by whether the clique uses the pivot. Choose a low-degree pivot
+# so the branch that includes it has a small common-neighbor search space.
+function _module_weighted_cliques(adjacency, weights, candidates)
+    pivot = 0
+    min_degree = length(candidates)
+    any_edge = false
+    for i in candidates
+        degree = count(j -> adjacency[i, j], candidates)
+        any_edge |= degree > 0
+        if degree < min_degree
+            min_degree, pivot = degree, i
+        end
+    end
+    if !any_edge
+        return 1 + sum((weights[i] for i in candidates); init=big(0))
+    elseif min_degree == length(candidates) - 1
+        return prod((1 + weights[i] for i in candidates); init=big(1))
+    end
+    remaining = filter(!=(pivot), candidates)
+    neighbors = filter(j -> adjacency[pivot, j], remaining)
+    return _module_weighted_cliques(adjacency, weights, remaining) +
+           weights[pivot] * _module_weighted_cliques(adjacency, weights, neighbors)
+end
+
+"""
+    module_rips_face_count(D, merges, diameter)
+    module_rips_face_count(points, distance, merges, diameter)
+
+Count all nonempty faces of the raw closed Vietoris–Rips complex as a
+`BigInt`. Include each edge of length at most `diameter`, using a finite
+nonnegative diameter in the units of the input distances. The hierarchy and
+metric are validated as in [`module_rips_tower`](@ref).
+
+At each node, a face uses a clique of its child blocks. For each used
+child, the child’s own nonempty face count gives the number of choices.
+The algorithm uses a product at complete quotients and a sum at edgeless
+quotients. A mixed quotient may require exponential work in its arity.
+No raw faces or tower events are materialized.
+
+# Examples
+
+```jldoctest
+julia> D = [0 2 1; 2 0 1; 1 1 0];
+
+julia> module_rips_face_count(D, [[1, 2], [4, 3]], 1)
+5
+
+julia> module_rips_face_count(D, [[1, 2], [4, 3]], 2)
+7
+```
+"""
+function module_rips_face_count(D::AbstractMatrix{<:Real}, merges, diameter::Real)
+    isfinite(diameter) && diameter >= 0 || throw(ArgumentError("expected a finite nonnegative diameter"))
+    children, leaves = _validated_module_hierarchy(D, merges)
+    n = size(D, 1)
+    counts = fill(big(1), length(children))
+    for v in (n + 1):length(children)
+        group = children[v]
+        representatives = [first(leaves[u]) for u in group]
+        adjacent = falses(length(group), length(group))
+        for j in eachindex(group), i in 1:(j - 1)
+            if D[representatives[i], representatives[j]] <= diameter
+                adjacent[i, j] = adjacent[j, i] = true
+            end
+        end
+        counts[v] = _module_weighted_cliques(adjacent, counts[group], collect(eachindex(group))) - 1
+    end
+    return last(counts)
+end
+
+function module_rips_face_count(points::AbstractVector, distance, merges, diameter::Real)
+    isempty(points) && throw(ArgumentError("expected a nonempty point collection"))
+    return module_rips_face_count([distance(x, y) for x in points, y in points], merges, diameter)
 end
 
 """
