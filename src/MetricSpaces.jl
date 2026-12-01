@@ -6,6 +6,7 @@ using StatsBase: mean, median
 using ProgressMeter
 using StaticArrays
 import Random
+import Graphs
 using Graphs: Graph, add_edge!
 
 export 
@@ -73,10 +74,13 @@ export
     random_sample;
 
 include("extra/module_rips.jl")
-export module_rips_tower, module_rips_scale
+export module_rips_tower, module_rips_scale, module_rips_face_count
 
 include("extra/rips_cup.jl")
 export rips_cup_size_bound
+
+include("extra/semireciprocal.jl")
+export semireciprocal_clustering, semireciprocal_depth_bound
 
 include("extra/nerve.jl");
 export
