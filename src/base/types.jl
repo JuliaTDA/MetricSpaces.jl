@@ -13,12 +13,12 @@ A type to model metric spaces where each element is an array of the same length.
 EuclideanSpace{N, T} = MetricSpace{SVector{N, T}} where {N, T}
 
 """
-    EuclideanSpace(X::Vector{T}) where {T}
+    EuclideanSpace(X::Vector)
 
-Constructs a `EuclideanSpace` object from a vector of vectors `X`, ensuring all inner vectors have the same length.
+Constructs a `EuclideanSpace` from a vector of points with the same dimension.
 
 # Arguments
-- `X::Vector{T}`: A vector of vectors, where each inner vector represents a point in Euclidean space.
+- `X::Vector`: A list of points, such as tuples or vectors of coordinates.
 
 # Returns
 - `EuclideanSpace{N, T2}`: An instance of `EuclideanSpace` with dimension `N` (the length of the inner vectors) and element type `T2`.
@@ -29,19 +29,12 @@ Constructs a `EuclideanSpace` object from a vector of vectors `X`, ensuring all 
 # Notes
 - Stores each point as an `SVector`; use `as_matrix` for a coordinate matrix.
 """
-function EuclideanSpace(X::Vector{T}) where {T}
-    sizes = length.(X)
-    m1, m2 = minimum(sizes), maximum(sizes) 
+function EuclideanSpace(X::Vector)
+    min_dim, max_dim = extrema(length, X)
+    min_dim == max_dim || error("All vectors should have the same length.")
 
-    if m1 != m2
-        throw(error("All vectors should have the same length."))
-    end
-
-    X2 = SVector{m1}.(X)
-    T2 = eltype(eltype(X2))
-
-    # Convert SVectors back to regular Vectors for compatibility with test expectations
-    EuclideanSpace{m1, T2}(Vector.(X2))
+    points = SVector{min_dim}.(X)
+    return convert(EuclideanSpace{min_dim, eltype(eltype(points))}, points)
 end
 
 """
