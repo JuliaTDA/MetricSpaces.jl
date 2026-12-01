@@ -105,6 +105,85 @@ struct _GeodesicKDSearch{P,T}
     distances::Vector{Float64}
 end
 
+function _geodesic_distance(X, count, d, query::Union{_GeodesicAxisSearch,_GeodesicKDSearch}, sources)
+    # The indexed paths are only used for finite, built-in metrics.
+    label_type = length(X) <= typemax(Int32) ? Int32 : Int
+    offsets, adjacency = _geodesic_indexed_adjacency(X, count, d, query, label_type)
+    sources === nothing || return _geodesic_source_paths(offsets, adjacency, sources)
+    components = _geodesic_components(offsets, adjacency)
+    return _geodesic_paths(offsets, adjacency, length(components) > 1 ? components : nothing)
+end
+
+function _geodesic_indexed_adjacency(X, count, d, query, ::Type{I}) where {I}
+    n = length(X)
+    chosen = Matrix{I}(undef, count, n)
+    offsets = zeros(Int, n + 1)
+    offsets[1] = 1
+    @inbounds for i in 1:n
+        ids = _geodesic_neighbors!(query, X, i, count, d)
+        for slot in 1:count
+            j = ids[slot]
+            # If the lower origin already selected this edge, its forward
+            # entry is still present in that column.
+            if j == i || (j < i && _geodesic_has_forward_neighbor(chosen, j, I(i)))
+                chosen[slot, i] = 0
+            else
+                chosen[slot, i] = j
+                offsets[i + 1] += 1
+                offsets[j + 1] += 1
+            end
+        end
+    end
+    @inbounds for i in 1:n
+        offsets[i + 1] += offsets[i]
+    end
+    adjacency = Vector{Tuple{Int,Float64}}(undef, offsets[end] - 1)
+    next = copy(offsets)
+    @inbounds for i in 1:n, slot in 1:count
+        j = Int(chosen[slot, i])
+        j == 0 && continue
+        w = Float64(_dtm_neighbor_distance(d, X[i], X[j]))
+        adjacency[next[i]] = (j, w)
+        adjacency[next[j]] = (i, w)
+        next[i] += 1
+        next[j] += 1
+    end
+    return offsets, adjacency
+end
+
+@inline function _geodesic_has_forward_neighbor(chosen, origin, candidate)
+    @inbounds for slot in axes(chosen, 1)
+        chosen[slot, origin] == candidate && return true
+    end
+    return false
+end
+
+function _geodesic_components(offsets, adjacency)
+    n = length(offsets) - 1
+    seen = falses(n)
+    components = Vector{Int}[]
+    @inbounds for root in 1:n
+        seen[root] && continue
+        vertices = [root]
+        seen[root] = true
+        head = 1
+        while head <= length(vertices)
+            u = vertices[head]
+            for edge in offsets[u]:(offsets[u + 1] - 1)
+                v = adjacency[edge][1]
+                if !seen[v]
+                    seen[v] = true
+                    push!(vertices, v)
+                end
+            end
+            head += 1
+        end
+        length(vertices) == n || sort!(vertices)
+        push!(components, vertices)
+    end
+    return components
+end
+
 _geodesic_neighbor_search(X, count, d) = nothing
 
 function _geodesic_neighbor_search(X::EuclideanSpace{D,T}, count, d) where {D,T<:Union{Float32,Float64}}

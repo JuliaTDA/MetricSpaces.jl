@@ -79,6 +79,17 @@ using Random
         end
     end
 
+    @testset "indexed adjacency keeps reciprocal, one-way and zero-weight edges" begin
+        points = EuclideanSpace([(0.0,), (0.0,), (1.0,), (4.0,), (9.0,), (30.0,), (31.0,)])
+        search = MetricSpaces._geodesic_axis_search(points, 2)
+        offsets, adjacency = MetricSpaces._geodesic_indexed_adjacency(points, 2, dist_euclidean,
+                                                                    search, Int32)
+        @test offsets == [1, 3, 4, 6, 8, 9, 10, 11]
+        @test adjacency == [(2, 0.0), (3, 1.0), (1, 0.0), (1, 1.0), (4, 3.0),
+                            (3, 3.0), (5, 5.0), (4, 5.0), (7, 1.0), (6, 1.0)]
+        @test MetricSpaces._geodesic_components(offsets, adjacency) == [[1, 2, 3, 4, 5], [6, 7]]
+    end
+
     @testset "source rows preserve floating point path order" begin
         offsets = [1, 2, 4, 6, 7]
         adjacency = [(2, 1e16), (1, 1e16), (3, 1.0), (2, 1.0), (4, 1.0), (3, 1.0)]
