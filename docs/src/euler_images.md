@@ -50,6 +50,27 @@ size(E.values)
 
 `ect(points, simplices)` includes all input vertices and completes the faces of maximal simplices. Omitting the triangle and supplying only its three edges would represent a loop. Duplicate vertices within a simplex, nonfinite coordinates, and invalid vertex indices are rejected.
 
+### Weighted Euler characteristic transform
+
+A simplicial transform can assign a real weight to any cell, including a
+vertex or a face added by closure. Use a dictionary keyed by tuples of vertex
+indices. Each unspecified cell has weight one. The contribution is
+`(-1)^dimension * weight` at the cell's largest vertex height.
+
+```julia
+points = [0. 1. 0.; 0. 0. 1.]
+weights = Dict((1,) => 0.5, (2, 1) => 1.25, (1, 2, 3) => -0.25)
+E = ect(points, [(1, 2, 3)]; weights, directions=[1. 0.; 0. 1.],
+    thresholds=[-1.0, 0.0, 0.5, 1.0, 2.0])
+euler_table(E)
+sect(E)
+```
+
+Weighted transform values use at least Float64 precision. The directions,
+common threshold grid and table order follow the unweighted ECT. `sect`
+integrates the weighted jumps at their original heights. See
+[Tensor Computation of Euler Characteristic Functions and Transforms](https://doi.org/10.4230/LIPIcs.SoCG.2026.32).
+
 ## Five binary-image transforms
 
 Threshold a grayscale image explicitly to obtain a Boolean array. The transforms do not learn an intensity threshold or interpret arbitrary real-valued images as masks.

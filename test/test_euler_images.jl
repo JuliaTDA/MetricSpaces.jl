@@ -23,6 +23,48 @@ import MLJModelInterface as MMI
     @test_throws ArgumentError cubical_ecc([0,1];thresholds=[1,0])
 end
 
+@testset "Weighted simplicial ECT against pyECT" begin
+    # pyECT 1.0.1, commit 9ac0bdff3ed9f6a34e8415bd4040b036ecc4d5df.
+    # WECT(directions', 5) samples [-2, -1, 0, 1, 2] since the max vertex norm is 2.
+    points = [-2. 0. 0. 1.; 0. 0. 2. 0.]
+    directions = [1. 0. -1.; 0. 1. 0.]
+    thresholds = -2:2
+    cells = [(1,), (2,), (3,), (4,), (1,2), (1,3), (2,3), (1,2,3)]
+    unit = [1 0 0; 1 0 1; 1 2 2; 2 2 2; 2 2 2]
+    unweighted = ect(points, [(1,2,3)]; directions, thresholds)
+    weighted = ect(points, [(1,2,3)]; directions, thresholds, weights=Dict(cells .=> 1))
+    @test unweighted.values == weighted.values == unit
+    @test eltype(unweighted.values) == Int
+    @test sect(unweighted).values == sect(weighted).values
+
+    weights = Dict(cells .=> [0.5, 1.25, -0.375, 0.75, 0.125, 1, -0.5, 0.25])
+    # Exercise canonicalization and a default-one weight on an implicit edge.
+    weights[(2,1)] = pop!(weights, (1,2))
+    delete!(weights, (1,3))
+    E = ect(points, [(1,2,3)]; directions, thresholds, weights)
+    expected = [0.5 0 0; 0.5 0 0.75; 1 2.375 2.125; 1.75 2.375 2.125; 1.75 1.75 1.75]
+    @test E.values == expected
+    @test eltype(E.values) == Float64
+    @test euler_table(E).value == vec(expected)
+    @test sect(E).values[:,1] == [0, -0.4375, -0.875, -0.8125, 0]
+    @test sect(points, [(1,2,3)]; directions, thresholds, weights).values == sect(E).values
+
+    fine = ect(points, [(1,2,3)]; directions, thresholds, weights=Dict((1,) => 1 + 2.0^-40))
+    @test fine.values[1,1] == 1 + 2.0^-40
+    wide_weight = big"1" + big"2"^-80
+    wide = ect(points, [(1,2,3)]; directions, thresholds, weights=Dict((1,) => wide_weight))
+    @test wide.values[1,1] == wide_weight
+    @test eltype(sect(wide).values) == BigFloat
+    cancellation = ect(zeros(1,3), Tuple[]; directions=ones(1,1), thresholds=-1:1,
+        weights=Dict((1,) => 1e16, (2,) => 1.0, (3,) => -1e16))
+    @test cancellation.values[:,1] == [0, 1, 1]
+    @test sect(cancellation).values[:,1] == [0, -0.5, 0]
+    @test_throws ArgumentError ect(points, [(1,2,3)]; weights=Dict((1,4) => 1))
+    @test_throws ArgumentError ect(points, [(1,2,3)]; weights=Dict((1,2) => 1, (2,1) => 1))
+    @test_throws ArgumentError ect(points, [(1,2,3)]; weights=Dict((3,) => Inf))
+    @test_throws ArgumentError ect(points, [(1,2,3)]; weights=Dict((3,) => 1im))
+end
+
 @testset "Byte image grades from a prefix and a masked tail" begin
     image = repeat(reshape(collect(UInt8(0):UInt8(255)), 256, 1), 1, 256)
     full = cubical_ecc(image; device=:cpu)

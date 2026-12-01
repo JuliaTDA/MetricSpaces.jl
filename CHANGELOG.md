@@ -23,6 +23,8 @@ Notable changes to MetricSpaces are recorded here.
 
 - Add vertex-cubical ECC, simplicial/cubical ECT, exact centered SECT integrals,
   direction sampling and stable-order Euler tables.
+- Support finite real weights per simplex in `ect`, with weighted output
+  accepted by `sect` and `euler_table`.
 - Add exact anisotropic Euclidean distance transforms and binary-image height,
   radial, dilation, erosion and signed-distance filtrations, with an optional MLJ adapter.
 

@@ -5,18 +5,18 @@ struct EulerCurve
 end
 
 """Sampled directional Euler curves, with exact jump events for integration."""
-struct EulerTransform
+struct EulerTransform{T<:Real}
     thresholds::Vector{Float64}
     directions::Matrix{Float64}
-    values::Matrix{Int}
-    events::Vector{Tuple{Vector{Float64},Vector{Int}}}
+    values::Matrix{T}
+    events::Vector{Tuple{Vector{Float64},Vector{T}}}
 end
 
 """Centered integrals of directional Euler curves, in threshold×direction order."""
-struct SmoothEulerTransform
+struct SmoothEulerTransform{T<:AbstractFloat}
     thresholds::Vector{Float64}
     directions::Matrix{Float64}
-    values::Matrix{Float64}
+    values::Matrix{T}
 end
 
 function _euler_thresholds(thresholds)
@@ -83,6 +83,29 @@ function _sample_euler_events!(jumps, thresholds, events, weights)
         _euler_jump!(jumps, thresholds, grade, weight)
     end
     cumsum!(jumps, jumps)
+    return nothing
+end
+
+@inline function _add_euler_weight(total, correction, weight)
+    next = total + weight
+    correction += abs(total) >= abs(weight) ?
+        (total - next) + weight : (weight - next) + total
+    return next, correction
+end
+
+function _sample_euler_events!(jumps::AbstractVector{T}, thresholds, events, weights) where {T<:AbstractFloat}
+    corrections = zeros(T, length(jumps))
+    for (grade, weight) in zip(events, weights)
+        j = searchsortedfirst(thresholds, grade; lt=(<))
+        j <= length(jumps) || continue
+        jumps[j], corrections[j] = _add_euler_weight(jumps[j], corrections[j], weight)
+    end
+    total = correction = zero(T)
+    for j in eachindex(jumps)
+        total, correction = _add_euler_weight(total, correction, jumps[j])
+        total, correction = _add_euler_weight(total, correction, corrections[j])
+        jumps[j] = total + correction
+    end
     return nothing
 end
 
@@ -237,7 +260,8 @@ function _directions(directions,d)
     return D ./ lengths
 end
 
-function _euler_result(D,events,thresholds,n_thresholds)
+function _euler_result(D,events::Vector{Tuple{Vector{Float64},Vector{T}}},
+        thresholds,n_thresholds) where {T}
     n_thresholds>=2 || throw(ArgumentError("n_thresholds must be at least two"))
     if isnothing(thresholds)
         births = reduce(vcat,first.(events); init=Float64[])
@@ -246,22 +270,58 @@ function _euler_result(D,events,thresholds,n_thresholds)
         thresholds = range(lo,hi; length=n_thresholds)
     end
     t = _euler_thresholds(thresholds)
-    C = zeros(Int, length(t), length(events))
+    C = zeros(T, length(t), length(events))
     for (j, (births, weights)) in enumerate(events)
         _sample_euler_events!(view(C, :, j), t, births, weights)
     end
     return EulerTransform(t,D,C,events)
 end
 
+function _simplicial_euler_weights(ordered, weights::Nothing)
+    return [isodd(length(s)) ? 1 : -1 for s in ordered]
+end
+
+function _simplicial_euler_weights(ordered, weights::AbstractDict)
+    T = Float64
+    for (s, w) in weights
+        s isa Tuple && all(i -> i isa Integer, s) ||
+            throw(ArgumentError("weights must be keyed by tuples of vertex indices"))
+        w isa Real && isfinite(w) ||
+            throw(ArgumentError("simplex weights must be finite real numbers"))
+        T = promote_type(T, typeof(float(w)))
+    end
+    positions = Dict(s => i for (i, s) in enumerate(ordered))
+    signed = T[isodd(length(s)) ? 1 : -1 for s in ordered]
+    assigned = falses(length(ordered))
+    for (s, w) in weights
+        simplex = Tuple(sort!(collect(s)))
+        i = get(positions, simplex, 0)
+        i > 0 || throw(ArgumentError("weight specified for a simplex outside the complex"))
+        assigned[i] && throw(ArgumentError("multiple weights specified for the same simplex"))
+        assigned[i] = true
+        signed[i] *= w
+    end
+    return signed
+end
+
 """
-    ect(points, simplices; directions=sample_directions(d), thresholds=nothing)
+    ect(points, simplices; directions=nothing, thresholds=nothing, n_thresholds=64,
+        weights=nothing)
 
 Directional lower-star ECT of a simplicial shape. Points are columns of a matrix
 or a vector of coordinate vectors. `simplices` may list maximal faces: all faces
 and all input vertices are added. Directions are normalized. A common threshold
 grid is used across directions; row order is fixed in `euler_table`.
+
+Pass a dictionary from tuples of vertex indices to finite real weights to
+compute the weighted ECT. Keys may be in any vertex order and must identify
+distinct simplices in the face closure, including singletons for vertices.
+An unspecified cell has weight one. At its maximum vertex height, a simplex
+contributes its weight multiplied by `(-1)^dimension`. Weighted values use at
+least Float64 precision. With `weights=nothing`, values are integers.
 """
-function ect(points, simplices; directions=nothing, thresholds=nothing, n_thresholds=64)
+function ect(points, simplices; directions=nothing, thresholds=nothing, n_thresholds=64,
+        weights::Union{Nothing,AbstractDict}=nothing)
     X = points isa AbstractMatrix ? Matrix{Float64}(points) : reduce(hcat,collect(points))
     !isempty(X) && all(isfinite,X) || throw(ArgumentError("finite nonempty points required"))
     D = _directions(isnothing(directions) ? sample_directions(size(X,1)) : directions,size(X,1))
@@ -280,10 +340,10 @@ function ect(points, simplices; directions=nothing, thresholds=nothing, n_thresh
         addface(v)
     end
     ordered = sort!(collect(faces); by=s -> (length(s),s))
+    signed = _simplicial_euler_weights(ordered, weights)
     events = map(eachcol(D)) do direction
         heights = vec(sum(X .* direction; dims=1))
-        ([maximum(heights[i] for i in s) for s in ordered],
-         [isodd(length(s)) ? 1 : -1 for s in ordered])
+        (Float64[maximum(heights[i] for i in s) for s in ordered], copy(signed))
     end
     return _euler_result(D,events,thresholds,n_thresholds)
 end
@@ -315,15 +375,20 @@ Uses jump events, not trapezoidal interpolation of sampled ECC values. Both
 endpoints are zero (up to roundoff). The second form first calls `ect`.
 Reference: Meng et al. (2022), https://arxiv.org/abs/2204.12699.
 """
-function sect(E::EulerTransform)
+function sect(E::EulerTransform{T}) where {T}
     a,b = first(E.thresholds),last(E.thresholds)
     b>a || throw(ArgumentError("SECT needs at least two different thresholds"))
-    values = zeros(length(E.thresholds),size(E.directions,2))
+    values = zeros(promote_type(Float64, T),length(E.thresholds),size(E.directions,2))
     for (j,(births,weights)) in enumerate(E.events)
-        integral(t) = sum(w*max(t-s,0) for (s,w) in zip(births,weights); init=0.0)
-        base = integral(a)
-        average = (integral(b)-base)/(b-a)
-        values[:,j] = [integral(t)-base-average*(t-a) for t in E.thresholds]
+        function integral(t)
+            total = correction = zero(eltype(values))
+            for (s,w) in zip(births,weights)
+                total, correction = _add_euler_weight(total, correction, w * max(t - max(s, a), 0))
+            end
+            return total + correction
+        end
+        average = integral(b)/(b-a)
+        values[:,j] = [integral(t)-average*(t-a) for t in E.thresholds]
     end
     return SmoothEulerTransform(copy(E.thresholds),copy(E.directions),values)
 end
