@@ -12,8 +12,8 @@ function render_folded_channel()
     query, opposite = 6, length(X) - 5
     radius = 1.05
     ambient = [dist_euclidean(X[query], p) for p in X]
-    along = geodesic_distance(X; k=2)[query, :]
-    shortcut = geodesic_distance(X; k=16)[query, :]
+    along = vec(geodesic_distance(X; k=2, sources=[query]))
+    shortcut = vec(geodesic_distance(X; k=16, sources=[query]))
 
     fig = Figure(size=(1080, 440), backgroundcolor="#f5f0fa", fontsize=17)
     for (i, (title, distances)) in enumerate([

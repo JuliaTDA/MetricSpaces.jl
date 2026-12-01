@@ -33,11 +33,11 @@ Base.include(@__MODULE__, joinpath(pkgdir(MetricSpaces), "docs", "src", "assets"
 X = EuclideanSpace(folded_channel())
 query, opposite = 6, length(X) - 5
 ambient = dist_euclidean(X[query], X[opposite])
-along = geodesic_distance(X; k=2)
-shortcut = geodesic_distance(X; k=16)
+along = vec(geodesic_distance(X; k=2, sources=[query]))
+shortcut = vec(geodesic_distance(X; k=16, sources=[query]))
 
-(across_the_fold=ambient, along_the_channel=along[query, opposite],
-    through_a_shortcut=shortcut[query, opposite])
+(across_the_fold=ambient, along_the_channel=along[opposite],
+    through_a_shortcut=shortcut[opposite])
 ```
 
 The graph connects each point to its `k` nearest other observations and
@@ -49,15 +49,15 @@ distance.
 
 ## Ask the same neighborhood question
 
-The radius is fixed at 1.05 in all three panels. For the graph distances,
-select indices from the row of the distance matrix belonging to the query.
+The radius is fixed at 1.05 in all three panels. The `sources` keyword computes
+the query's row of graph distances, which `vec` turns into a vector.
 An observation at distance exactly 1.05 would be outside each open ball.
 
 ```@example folded
 radius = 1.05
 by_coordinate = ball_ids(X, X[query], radius)
-along_the_channel = findall(<(radius), along[query, :])
-with_shortcuts = findall(<(radius), shortcut[query, :])
+along_the_channel = findall(<(radius), along)
+with_shortcuts = findall(<(radius), shortcut)
 
 @assert all(isfinite, along)
 @assert opposite in by_coordinate && opposite ∉ along_the_channel

@@ -2,13 +2,15 @@ using SparseArrays
 using Graphs: connected_components, dijkstra_shortest_paths, has_edge, neighbors
 
 """
-    geodesic_distance(X::MetricSpace; k::Int = 5, d = dist_euclidean) -> Matrix{Float64}
+    geodesic_distance(X::MetricSpace; k::Int = 5, d = dist_euclidean, sources = nothing)
 
 Compute the pairwise geodesic-distance matrix for `X` via a k-nearest-neighbor
 graph (using distance `d`) and Dijkstra's algorithm.
 
 Returns an `n × n` matrix where entry `(i, j)` is the shortest-path distance from
 point `i` to point `j` along the kNN graph. Disconnected components yield `Inf`.
+With an integer vector `sources`, returns a `length(sources) × n` matrix of
+distances from the requested origins in the given order, including repeats.
 
 This is the manifold-aware distance underlying Isomap; useful whenever ambient
 Euclidean distance doesn't reflect intrinsic geometry (e.g. swiss roll).
@@ -17,13 +19,25 @@ Euclidean distance doesn't reflect intrinsic geometry (e.g. swiss roll).
 - `X::MetricSpace`: input point cloud
 - `k::Int = 5`: number of nearest neighbors per point (excluding self)
 - `d`: distance function (default `dist_euclidean`)
+- `sources`: source indices (default `nothing` requests every point)
 """
-function geodesic_distance(X::MetricSpace; k::Int=5, d=dist_euclidean)
+function geodesic_distance(X::MetricSpace; k::Int=5, d=dist_euclidean,
+                           sources::Union{Nothing,AbstractVector{<:Integer}}=nothing)
+    selected = nothing
+    if sources !== nothing
+        n = length(X)
+        isempty(sources) && return Matrix{Float64}(undef, 0, n)
+        selected = Vector{Int}(undef, length(sources))
+        for (row, source) in enumerate(sources)
+            1 <= source <= n || throw(BoundsError(X, source))
+            selected[row] = source
+        end
+    end
     query = _geodesic_neighbor_search(X, k + 1, d)
-    return _geodesic_distance(X, k + 1, d, query)
+    return _geodesic_distance(X, k + 1, d, query, selected)
 end
 
-function _geodesic_distance(X, count, d, query)
+function _geodesic_distance(X, count, d, query, sources)
     n = length(X)
     g = Graph(n)
     edges = Tuple{Int,Int,Float64}[]
@@ -49,9 +63,10 @@ function _geodesic_distance(X, count, d, query)
             weights[i, j] = w
             weights[j, i] = w
         end
-        D = Matrix{Float64}(undef, n, n)
-        for i in 1:n
-            D[i, :] .= dijkstra_shortest_paths(g, i, weights).dists
+        origins = sources === nothing ? (1:n) : sources
+        D = Matrix{Float64}(undef, length(origins), n)
+        for (row, source) in enumerate(origins)
+            D[row, :] .= dijkstra_shortest_paths(g, source, weights).dists
         end
         return D
     end
@@ -69,6 +84,7 @@ function _geodesic_distance(X, count, d, query)
         position[i] += 1
         position[j] += 1
     end
+    sources === nothing || return _geodesic_source_paths(offsets, adjacency, sources)
     components = connected_components(g)
     return _geodesic_paths(offsets, adjacency, length(components) > 1 ? components : nothing)
 end
@@ -174,6 +190,22 @@ function _geodesic_paths(offsets, adjacency, components=nothing)
             # Cross-component entries are already Inf in both directions.
             _geodesic_transpose!(D, vertices)
         end
+    end
+    return D
+end
+
+function _geodesic_source_paths(offsets, adjacency, sources)
+    n = length(offsets) - 1
+    rows = length(sources)
+    D = Matrix{Float64}(undef, rows, n)
+    heap = Vector{Int}(undef, n)
+    positions = zeros(Int, n)
+    # A single output row is contiguous and can serve as the work vector.
+    dist = rows == 1 ? vec(D) : Vector{Float64}(undef, n)
+    for (row, source) in enumerate(sources)
+        fill!(dist, Inf)
+        _geodesic_dijkstra!(dist, offsets, adjacency, heap, positions, source)
+        rows == 1 || copyto!(@view(D[row, :]), dist)
     end
     return D
 end

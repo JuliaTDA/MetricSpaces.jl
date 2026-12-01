@@ -16,6 +16,7 @@ Notable changes to MetricSpaces are recorded here.
   prune low-dimensional Euclidean neighbor searches with exact axis bounds.
 - Restrict the geodesic distance matrix transpose to connected components.
 - Extend exact axis pruning to geodesic distances with the Manhattan metric.
+- Compute geodesic distances from selected origins with the `sources` keyword.
 
 - Add vertex-cubical ECC, simplicial/cubical ECT, exact centered SECT integrals,
   direction sampling and stable-order Euler tables.

@@ -33,6 +33,20 @@ using Random
         @test any(isinf.(D[1:20, 21:40]))
     end
 
+    @testset "selected origins preserve the full graph and source order" begin
+        points = EuclideanSpace([(0.0,), (1.0,), (2.0,), (90.0,), (92.0,)])
+        all_paths = geodesic_distance(points; k=1)
+        for sources in ([5, 2, 5, 1], Int32[2], 3:5, Int[])
+            @test isequal(geodesic_distance(points; k=1, sources), all_paths[sources, :])
+        end
+        @test_throws BoundsError geodesic_distance(points; sources=[0])
+        @test_throws BoundsError geodesic_distance(points; sources=[6])
+        @test size(geodesic_distance(points[1:0]; sources=Int[])) == (0, 0)
+        metric = (a, b) -> a == b ? 0.0 : Inf
+        @test isequal(geodesic_distance(points; k=1, d=metric, sources=[4, 1]),
+                      geodesic_distance(points; k=1, d=metric)[[4, 1], :])
+    end
+
     @testset "projected neighbors preserve distance and index ties" begin
         nearest = MetricSpaces.k_neighbors_ids
         for points in (

@@ -48,5 +48,8 @@ Here the graph follows the four sides of a square, so opposite corners are dista
 
 Choose `k` large enough to connect the intended structure, but small enough to avoid shortcuts between nearby folds. Disconnected components produce `Inf`; inspect `all(isfinite, G)` before downstream use. The result is an `n × n` dense matrix, and all-pairs shortest paths can be expensive. For a singleton the diagonal is zero; use meaningful positive `k` on larger clouds.
 
+Pass `sources=[3, 1]` to compute two rows of shortest paths in that order.
+The graph still uses the whole cloud, and the result has shape `2 × n`.
+
 See the [folded-channel example](folded_channel.md) for a visual comparison of
 how two choices of `k` change the same query neighborhood.
