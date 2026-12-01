@@ -147,6 +147,8 @@ Enumerating sibling faces can be exponential in the maximum arity.
 # Examples
 
 ```jldoctest
+julia> using MetricSpaces
+
 julia> D = [0 2 1; 2 0 1; 1 1 0];
 
 julia> tower = module_rips_tower(D, [[1, 2], [4, 3]]);
@@ -241,6 +243,8 @@ No raw faces or tower events are materialized.
 # Examples
 
 ```jldoctest
+julia> using MetricSpaces
+
 julia> D = [0 2 1; 2 0 1; 1 1 0];
 
 julia> module_rips_face_count(D, [[1, 2], [4, 3]], 1)
