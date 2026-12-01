@@ -33,5 +33,14 @@
         @test EuclideanSpace(zeros(Int, 0, 3)) == [Int[], Int[], Int[]]
         @test EuclideanSpace(Number[1 1.5; 2 3]) == [[1, 2], [1.5, 3]]
         @test_throws ArgumentError EuclideanSpace(zeros(3, 0))
+
+        for T in (Float32, Float64), dim in (1, 3)
+            coordinates = reshape(T[-0.0, Inf, 1, NaN, 2, 3][1:(2 * dim)], dim, 2)
+            points = EuclideanSpace(coordinates)
+            matrix = as_matrix(points)
+            @test isequal(matrix, coordinates)
+            matrix[1, 1] = one(T)
+            @test isequal(points[1][1], -zero(T))
+        end
     end
 end

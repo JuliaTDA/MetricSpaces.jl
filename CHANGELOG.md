@@ -9,6 +9,7 @@ Notable changes to MetricSpaces are recorded here.
   the built-in minimum or maximum.
 - Copy point-matrix columns directly into static vectors.
 - Materialize lists of points directly as static vectors.
+- Copy static floating-point coordinates directly when building point matrices.
 - Share the Float64 Euclidean distance calculation between indexed queries
   and ToMATo's supplied radius neighbors.
 

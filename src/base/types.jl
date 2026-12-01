@@ -66,6 +66,11 @@ function as_matrix(X::EuclideanSpace)
     reduce(hcat, X)
 end
 
+function as_matrix(X::EuclideanSpace{D,T}) where {D,T<:Union{Float32,Float64}}
+    (iszero(D) || isempty(X)) && return reduce(hcat, X)
+    return copyto!(Matrix{T}(undef, D, length(X)), reinterpret(T, X))
+end
+
 # covering
 
 """

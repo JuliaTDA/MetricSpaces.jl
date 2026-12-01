@@ -76,7 +76,7 @@ function pairwise_distance(
 
     (m == 0 || n == 0) && return s
 
-    N2 = reduce(hcat, N)
+    N2 = as_matrix(N)
     if !show_progress && d isa Euclidean && min(m, n) >= 512 &&
             eltype(eltype(M)) <: Union{Float32,Float64} && length(first(M)) <= 16
         return _pairwise_euclidean_columns!(s, M, N2, d)
