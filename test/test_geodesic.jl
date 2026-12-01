@@ -40,15 +40,15 @@ using Random
             EuclideanSpace([(Float32(i % 7), Float32(i ÷ 7 % 5)) for i in 1:193]),
             EuclideanSpace([(ldexp(Float64(i % 5), -560), ldexp(Float64(i), -565))
                             for i in 1:193]),
-        )
-            search = MetricSpaces._geodesic_neighbor_search(points, 8, dist_euclidean)
+        ), metric in (dist_euclidean, dist_cityblock)
+            search = MetricSpaces._geodesic_neighbor_search(points, 8, metric)
             @test search !== nothing
             @test all(eachindex(points)) do i
-                MetricSpaces._geodesic_neighbors!(search, points, i, 8, dist_euclidean) ==
-                    nearest(points, points[i], 8, dist_euclidean)
+                MetricSpaces._geodesic_neighbors!(search, points, i, 8, metric) ==
+                    nearest(points, points[i], 8, metric)
             end
-            generic = geodesic_distance(points; k=7, d=(x, y) -> dist_euclidean(x, y))
-            @test isequal(geodesic_distance(points; k=7), generic)
+            generic = geodesic_distance(points; k=7, d=(x, y) -> metric(x, y))
+            @test isequal(geodesic_distance(points; k=7, d=metric), generic)
         end
     end
 

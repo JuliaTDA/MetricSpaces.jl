@@ -85,7 +85,7 @@ _geodesic_neighbor_search(X, count, d) = nothing
 
 function _geodesic_neighbor_search(X::EuclideanSpace{D,T}, count, d) where {D,T<:Union{Float32,Float64}}
     n = length(X)
-    (d === Distances.euclidean && 1 <= D <= 8 && n >= 128 &&
+    ((d === Distances.euclidean || d === Distances.cityblock) && 1 <= D <= 8 && n >= 128 &&
      1 <= count <= min(64, n ÷ 8) && _dtm_safe_coordinates(X, X, D)) || return nothing
     spans = ntuple(Val(D)) do axis
         lo, hi = extrema(point -> point[axis], X)
@@ -100,11 +100,12 @@ end
 
 _geodesic_neighbors!(::Nothing, X, i, count, d) = k_neighbors_ids(X, X[i], count, d)
 
-@inline function _geodesic_axis_distance(coordinates, x, i)
-    # Square and take the square root in the coordinate type, as Euclidean
-    # does. This is a lower bound even when the square rounds to zero.
-    return 1 <= i <= length(coordinates) ?
-        Float64(sqrt(abs2(x - @inbounds(coordinates[i])))) : Inf
+@inline function _geodesic_axis_distance(coordinates, x, i, d)
+    1 <= i <= length(coordinates) || return Inf
+    delta = x - @inbounds(coordinates[i])
+    # Use the coordinate type to match Euclidean's rounding when squaring
+    # underflows. For Manhattan, the absolute difference is already a bound.
+    return Float64(d === Distances.cityblock ? abs(delta) : sqrt(abs2(delta)))
 end
 
 function _geodesic_neighbors!(search::_GeodesicAxisSearch, X, i, count, d)
@@ -116,18 +117,18 @@ function _geodesic_neighbors!(search::_GeodesicAxisSearch, X, i, count, d)
         hi = lo + 1
         coordinate = coordinates[lo]
         lower = 0.0
-        upper = _geodesic_axis_distance(coordinates, coordinate, hi)
+        upper = _geodesic_axis_distance(coordinates, coordinate, hi, d)
         inserted = 0
         while lo > 0 || hi <= length(order)
             inserted == count && min(lower, upper) > distances[count] && break
             if lo > 0 && (hi > length(order) || lower <= upper)
                 candidate = order[lo]
                 lo -= 1
-                lower = _geodesic_axis_distance(coordinates, coordinate, lo)
+                lower = _geodesic_axis_distance(coordinates, coordinate, lo, d)
             else
                 candidate = order[hi]
                 hi += 1
-                upper = _geodesic_axis_distance(coordinates, coordinate, hi)
+                upper = _geodesic_axis_distance(coordinates, coordinate, hi, d)
             end
             distance = Float64(d(x, X[candidate]))
             # Match partialsortperm's stable order when distances tie.
