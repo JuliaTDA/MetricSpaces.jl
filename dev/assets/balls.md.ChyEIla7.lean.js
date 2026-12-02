@@ -1,0 +1,1 @@
+import{_ as i,o as a,c as e,a7 as n}from"./chunks/framework.BPeN3CgN.js";const g=JSON.parse('{"title":"Metric Balls","description":"","frontmatter":{},"headers":[],"relativePath":"balls.md","filePath":"balls.md"}'),h={name:"balls.md"};function t(l,s,k,p,r,d){return a(),e("div",null,[...s[0]||(s[0]=[n("",17)])])}const c=i(h,[["render",t]]);export{g as __pageData,c as default};

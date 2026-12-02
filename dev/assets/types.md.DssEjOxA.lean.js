@@ -1,0 +1,1 @@
+import{_ as i,o as a,c as e,a7 as t}from"./chunks/framework.BPeN3CgN.js";const c=JSON.parse('{"title":"Core Types","description":"","frontmatter":{},"headers":[],"relativePath":"types.md","filePath":"types.md"}'),n={name:"types.md"};function l(r,s,h,o,p,d){return a(),e("div",null,[...s[0]||(s[0]=[t("",16)])])}const g=i(n,[["render",l]]);export{c as __pageData,g as default};
