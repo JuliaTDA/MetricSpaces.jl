@@ -15,6 +15,10 @@ curve = cubical_ecc(zeros(5, 5); mask=mask)
 
 Masks select **vertices** of a cubical grid. A cell exists only when all of its corner vertices are included. A k-cell enters at the largest value of its corners and contributes `(-1)^k`. This is the vertex lower-star convention used by TDARipserer.Cubical; it is not the topology of a union of closed pixel boxes. In particular, two diagonally adjacent foreground vertices do not automatically form an edge.
 
+![Two snapshots of a ring under a horizontal height sweep, followed by its Euler curve. The partial ring is connected and open. Closing the ring at height 4 makes the Euler characteristic fall from 1 to 0.](assets/euler-ring.png)
+
+Assign horizontal heights to the same mask with `height_filtration(mask; direction=[1.0, 0.0])`. The highlighted sublevel is a single connected arc at height 2. At height 4 it closes around an empty interior, so the loop cancels the component in the Euler count. The figure can be regenerated with [the Julia plotting script](https://github.com/JuliaTDA/MetricSpaces.jl/blob/main/docs/render_euler_ring.jl).
+
 `cubical_ecc(A; mask, thresholds)` counts sublevels of finite values on included vertices. Its thresholds must be finite and strictly increasing. With no thresholds supplied it uses distinct cell-event values. If your filtration has `Inf` at excluded background vertices, pass a mask that excludes them.
 
 ## Look from several directions
