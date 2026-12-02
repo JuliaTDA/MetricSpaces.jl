@@ -12,8 +12,7 @@ docs/build/
 # Node.js dependencies
 node_modules/
 docs/node_modules/
-package-lock.json
-docs/package-lock.json
+/package-lock.json
 
 # VitePress build outputs
 docs/src/.vitepress/cache/

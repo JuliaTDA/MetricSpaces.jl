@@ -1,8 +1,8 @@
 # This file is machine-generated - editing it directly is not advised
 
-julia_version = "1.12.4"
+julia_version = "1.12.5"
 manifest_format = "2.0"
-project_hash = "bc5b962bd3117a10399046b3def1938ba8c47593"
+project_hash = "3a91752e8290a6c1f9a1ad6e450ebea87ba72816"
 
 [[deps.ANSIColoredPrinters]]
 git-tree-sha1 = "574baf8110975760d391c710b6341da1afa48d8c"
@@ -65,6 +65,12 @@ deps = ["Printf"]
 uuid = "ade2ca70-3891-5945-98fb-dc099432e06a"
 version = "1.11.0"
 
+[[deps.DelimitedFiles]]
+deps = ["Mmap"]
+git-tree-sha1 = "9e2f36d3c96a820c678f2f1f1782582fcf685bae"
+uuid = "8bb1440f-4735-579b-a4ab-409b98df4dab"
+version = "1.9.1"
+
 [[deps.Distances]]
 deps = ["LinearAlgebra", "Statistics", "StatsAPI"]
 git-tree-sha1 = "c7e3a542b999843086e2f29dac96a618c105be1d"
@@ -102,10 +108,10 @@ uuid = "e30172f5-a6a5-5a46-863b-614d45cd2de4"
 version = "1.16.1"
 
 [[deps.DocumenterVitepress]]
-deps = ["ANSIColoredPrinters", "Base64", "DocInventories", "DocStringExtensions", "Documenter", "IOCapture", "Markdown", "NodeJS_20_jll", "REPL", "TOML"]
-git-tree-sha1 = "4319fa96dffcddf85bccc62667bc6faa497a2c73"
+deps = ["ANSIColoredPrinters", "Base64", "DocInventories", "DocStringExtensions", "Documenter", "IOCapture", "JSON", "Markdown", "NodeJS_20_jll", "REPL", "TOML"]
+git-tree-sha1 = "cd5206f30f6be64c752e5107ca3977d14696f98b"
 uuid = "4710194d-e776-4893-9690-8d956a29c365"
-version = "0.2.7"
+version = "0.3.10"
 
     [deps.DocumenterVitepress.extensions]
     DocumenterVitepressDocumenterCitationsExt = "DocumenterCitations"
@@ -285,10 +291,18 @@ uuid = "d0879d2d-cac2-40c8-9cee-1863dc0c7391"
 version = "0.1.2"
 
 [[deps.MetricSpaces]]
-deps = ["Distances", "Graphs", "ProgressMeter", "Random", "StaticArrays", "StatsBase"]
+deps = ["DelimitedFiles", "Distances", "Downloads", "Graphs", "NearestNeighbors", "ProgressMeter", "Random", "SparseArrays", "StaticArrays", "Statistics", "StatsBase"]
 path = ".."
 uuid = "737298cd-3e4b-40c4-a4ce-863151543a8d"
-version = "0.0.1"
+version = "0.2.0"
+
+    [deps.MetricSpaces.extensions]
+    MetricSpacesCUDAExt = "CUDA"
+    MetricSpacesMLJExt = "MLJModelInterface"
+
+    [deps.MetricSpaces.weakdeps]
+    CUDA = "052768ef-5323-5732-b1bb-66c8b64840ba"
+    MLJModelInterface = "e80e1ace-859a-464e-9ed9-23947d8ae3ea"
 
 [[deps.Missings]]
 deps = ["DataAPI"]
@@ -296,9 +310,19 @@ git-tree-sha1 = "ec4f7fbeab05d7747bdf98eb74d130a2a2ed298d"
 uuid = "e1d29d7a-bbdc-5cf2-9ac0-f12de2c33e28"
 version = "1.2.0"
 
+[[deps.Mmap]]
+uuid = "a63ad114-7e13-5084-954f-fe012c677804"
+version = "1.11.0"
+
 [[deps.MozillaCACerts_jll]]
 uuid = "14a3606d-f60d-562e-9121-12d972cd8159"
 version = "2025.11.4"
+
+[[deps.NearestNeighbors]]
+deps = ["AbstractTrees", "Distances", "StaticArrays"]
+git-tree-sha1 = "576eb4656529c12e77a46b17c23103dfba9fa570"
+uuid = "b8a86587-4115-5ab1-83bc-aa920d37bbce"
+version = "0.4.29"
 
 [[deps.NetworkOptions]]
 uuid = "ca575930-c2e3-43a9-ace4-1e988b2c1908"

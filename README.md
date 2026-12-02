@@ -1,7 +1,7 @@
 # MetricSpaces.jl
 
 [![Build Status](https://github.com/JuliaTDA/MetricSpaces.jl/actions/workflows/CI.yml/badge.svg?branch=main)](https://github.com/JuliaTDA/MetricSpaces.jl/actions/workflows/CI.yml?query=branch%3Amain)
-[![Documentation](https://img.shields.io/badge/docs-stable-blue.svg)](https://juliatda.github.io/MetricSpaces.jl/)
+[![Documentation](https://img.shields.io/badge/docs-dev-blue.svg)](https://juliatda.github.io/MetricSpaces.jl/dev/)
 
 Geometry, neighborhoods, landmark sampling, Euler transforms, and binary-image filtrations for Topological Data Analysis in Julia.
 
@@ -47,10 +47,14 @@ Matrix columns are observations. `ball_ids` uses strict distance `< radius`. `ep
 - [Troubleshooting](docs/src/troubleshooting.md) and [API reference](docs/src/api.md).
 - [Rips compression on 192 points](examples/04_module_rips_compression.jl) counts the exact faces at one diameter and constructs a certified approximate tower across all scales.
 
-The [documentation site](https://juliatda.github.io/MetricSpaces.jl/) renders these guides. The source Markdown links above also work in a checkout.
+The [documentation site](https://juliatda.github.io/MetricSpaces.jl/dev/) renders these guides. The source Markdown links above also work in a checkout.
 
 ## Development
 
 Use `julia --project=. -e 'using Pkg; Pkg.test()'` for package tests. The troubleshooting/parameter guide explains how to prepare the docs environment and build it locally. Documentation builds do not publish unless CI or `JULIATDA_DOCS_DEPLOY=true` enables deployment.
 
 Contributions, reproducible bug reports, and example improvements are welcome. License: MIT.
+
+
+When publishing the first tagged VitePress build, migrate the old GitHub Pages
+version symlinks using the [deployment guide](https://luxdl.github.io/DocumenterVitepress.jl/stable/manual/get_started#_5-update-your-deployment).

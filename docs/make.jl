@@ -1,16 +1,21 @@
 using Documenter
-using DocumenterVitepress
 using MetricSpaces
 
+include("site.jl")
+
+repo = "github.com/JuliaTDA/MetricSpaces.jl"
+branch = "main"
+publish = get(ENV, "CI", "false") == "true" || get(ENV, "JULIATDA_DOCS_DEPLOY", "false") == "true"
+previews = true
+format = julia_tda_format(repo, branch, "Represent observations, choose a distance and see how that choice changes neighborhoods, covers and image filtrations."; publish, previews)
+
 makedocs(;
+    root=@__DIR__,
     checkdocs = :exports,
     modules = [MetricSpaces],
     sitename = "MetricSpaces.jl",
     authors = "G. Vituri and contributors",
-    format = DocumenterVitepress.MarkdownVitepress(
-        repo = "https://github.com/JuliaTDA/MetricSpaces.jl",
-        devurl = "dev",
-    ),
+    format,
     pages = [
         "Home" => "index.md",
         "Getting Started" => "getting_started.md",
@@ -33,12 +38,9 @@ makedocs(;
     warnonly = [:missing_docs, :cross_references],
 )
 
-if get(ENV, "CI", "false") == "true" || get(ENV, "JULIATDA_DOCS_DEPLOY", "false") == "true"
-    DocumenterVitepress.deploydocs(;
-        repo = "github.com/JuliaTDA/MetricSpaces.jl",
-        target = "build",
-        branch = "gh-pages",
-        devbranch = "main",
-        push_preview = true,
-    )
+build = joinpath(@__DIR__, "build")
+finish_julia_tda_docs(build)
+
+if format.deploy_decision.all_ok
+    DocumenterVitepress.deploydocs(; root=@__DIR__, repo, target=build, devbranch=branch, push_preview=previews)
 end

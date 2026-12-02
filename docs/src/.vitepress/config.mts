@@ -1,80 +1,54 @@
 import { defineConfig } from 'vitepress'
 import { tabsMarkdownPlugin } from 'vitepress-plugin-tabs'
-import mathjax3 from "markdown-it-mathjax3";
-import footnote from "markdown-it-footnote";
+import footnote from 'markdown-it-footnote'
+import { mathjaxPlugin } from './mathjax-plugin'
+import { juliaReplTransformer } from './julia-repl-transformer'
+import { guide, example, reference, referenceLabel, versioned, sourcePath } from './site.mts'
 
-// https://vitepress.dev/reference/site-config
+const { base } = { base: 'REPLACE_ME_DOCUMENTER_VITEPRESS' }
+const mathjax = mathjaxPlugin()
+const publishing = versioned && base !== '/'
+
 export default defineConfig({
-  base: 'REPLACE_ME_DOCUMENTER_VITEPRESS',
-  title: 'MetricSpaces.jl',
-  description: "Geometry, neighborhoods, Euler transforms, and image filtrations in Julia",
-  lastUpdated: true,
-  cleanUrls: true,
-  outDir: 'REPLACE_ME_DOCUMENTER_VITEPRESS', // This is required for MarkdownVitepress to work correctly.
-
-  transformHead({ siteData }) {
-    return [['link', { rel: 'icon', href: `${siteData.base}favicon.ico` }]]
-  },
-
+  base,
+  outDir: 'REPLACE_ME_DOCUMENTER_VITEPRESS',
+  title: 'REPLACE_ME_DOCUMENTER_VITEPRESS',
+  description: 'REPLACE_ME_DOCUMENTER_VITEPRESS',
+  srcExclude: ['assets/**'],
+  head: [
+    ['link', { rel: 'icon', href: `${base}logo.png` }],
+    ...(publishing ? [
+      ['script', { src: 'REPLACE_ME_DOCUMENTER_VITEPRESS_VERSIONS_JS' }],
+      ['script', { src: `${base}siteinfo.js` }],
+    ] as const : []),
+  ],
   markdown: {
-    math: true,
+    codeTransformers: [juliaReplTransformer()],
     config(md) {
-      md.use(tabsMarkdownPlugin),
-      md.use(mathjax3),
+      md.use(tabsMarkdownPlugin)
       md.use(footnote)
+      mathjax.markdownConfig(md)
     },
-    theme: {
-      light: "github-light",
-      dark: "github-dark"
-    }
+    theme: { light: 'github-light', dark: 'github-dark' },
   },
-
+  vite: {
+    plugins: [mathjax.vitePlugin],
+    define: { __DEPLOY_ABSPATH__: JSON.stringify('REPLACE_ME_DOCUMENTER_VITEPRESS_DEPLOY_ABSPATH') },
+  },
   themeConfig: {
-    outline: 'deep',
-    logo: { src: '/favicon.ico', width: 24, height: 24 },
-    search: {
-      provider: 'local',
-      options: {
-        detailedView: true
-      }
-    },
-
+    logo: { src: '/logo.png', width: 32, height: 32 },
+    outline: [2, 3],
+    search: { provider: 'local' },
     nav: [
-      { text: 'Home', link: '/' },
-      { text: 'Getting Started', link: '/getting_started' },
-      { text: 'API Reference', link: '/api' }
+      { text: 'Guide', link: guide },
+      { text: 'Examples', link: example },
+      { text: referenceLabel, link: reference },
+      { text: 'JuliaTDA', link: 'https://juliatda.github.io/JuliaTDA.jl/dev/' },
+      ...(publishing ? [{ component: 'VersionPicker' }] : []),
     ],
-
-    sidebar: [
-      {
-        text: 'Documentation',
-        items: [
-          { text: 'Home', link: '/' },
-          { text: 'Mathematical Background', link: '/mathematical_background' },
-          { text: 'Getting Started', link: '/getting_started' },
-          { text: 'Folded channel', link: '/folded_channel' },
-          { text: 'Core Types', link: '/types' },
-          { text: 'Distance Functions', link: '/distances' },
-          { text: 'Metric Balls', link: '/balls' },
-          { text: 'Sampling Methods', link: '/sampling' },
-          { text: 'Neighborhood Analysis', link: '/neighborhoods' },
-          { text: 'Datasets', link: '/datasets' },
-          { text: 'Transformations and Geodesics', link: '/transformations' },
-          { text: 'Nerves of Covers', link: '/nerves' },
-          { text: 'Euler Transforms and Images', link: '/euler_images' },
-          { text: 'Troubleshooting', link: '/troubleshooting' },
-          { text: 'API Reference', link: '/api' }
-        ]
-      }
-    ],
-
-    socialLinks: [
-      { icon: 'github', link: 'https://github.com/JuliaTDA/MetricSpaces.jl' }
-    ],
-
-    footer: {
-      message: 'Made with <a href="https://github.com/LuxDL/DocumenterVitepress.jl" target="_blank"><strong>DocumenterVitepress.jl</strong></a><br>',
-      copyright: `Copyright © ${new Date().getFullYear()} G. Vituri and contributors.`
-    }
-  }
+    sidebar: 'REPLACE_ME_DOCUMENTER_VITEPRESS',
+    editLink: { pattern: sourcePath },
+    socialLinks: [{ icon: 'github', link: 'REPLACE_ME_DOCUMENTER_VITEPRESS' }],
+    footer: { message: 'Part of the JuliaTDA ecosystem' },
+  },
 })
