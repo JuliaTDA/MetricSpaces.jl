@@ -37,6 +37,14 @@ filled = nerve_2d([[1, 2, 3], [2, 3, 4], [3, 4, 5]])
 filled.triangles
 ```
 
-`nerve_2d` returns `(graph, triangles)`. Triangle entries are triples of **cover-element indices**, not original point indices. It applies the ordinary nonempty intersection rule, not the stricter edge predicates above. Pairwise construction compares cover pairs; triangle construction adds triple checks. Large, highly overlapping covers can grow rapidly.
+`nerve_2d` returns `(graph, triangles)`. Triangle entries are triples of
+**cover-element indices**. Each observation witnesses the simplices formed
+from the cover elements that contain it. The number of simplices can grow
+quickly when each observation belongs to many cover elements.
+
+`simplices(K, d)` iterates over the simplices in dimension `d` as tuples.
+The same interface works with a `TDAmapper.Nerves.SimplicialComplex`.
+`nerve_simplices(C, max_dim)` builds the full list of layers through a chosen
+dimension. [Plot both nerve representations with TDAplots](https://juliatda.github.io/TDAplots.jl/dev/simplicial.html).
 
 For complete Mapper pipelines, including refinement of cover elements and higher-dimensional simplicial nerves, use TDAmapper's [package documentation](https://juliatda.github.io/TDAmapper.jl/).

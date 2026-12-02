@@ -1,6 +1,6 @@
 name = "MetricSpaces"
 uuid = "737298cd-3e4b-40c4-a4ce-863151543a8d"
-version = "0.2.0"
+version = "0.2.1"
 authors = ["G. Vituri <56522687+vituri@users.noreply.github.com> and contributors"]
 
 [deps]

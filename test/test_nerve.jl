@@ -136,4 +136,16 @@
         @test isempty(result.triangles)
         @test ne(result.graph) == 3
     end
+
+    @testset "Nerve layers share witnesses without adding graph cliques" begin
+        cover = [["x", "x", "y"], ["y", "z"], ["z", "x"], String[]]
+        K = nerve_2d(cover)
+        @test collect(simplices(K, 0)) == [(1,), (2,), (3,), (4,)]
+        @test Set(simplices(K, 1)) == Set([(1, 2), (1, 3), (2, 3)])
+        @test isempty(collect(simplices(K, 2)))
+        @test isempty(collect(simplices(K, 5)))
+        @test last(nerve_simplices(fill([1, 1], 4), 3)) == [[1, 2, 3, 4]]
+        @test nv(nerve_2d(Vector{Int}[]).graph) == 0
+        @test_throws ArgumentError nerve_simplices(cover, -1)
+    end
 end

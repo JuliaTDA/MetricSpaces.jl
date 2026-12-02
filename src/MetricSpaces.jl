@@ -87,6 +87,8 @@ include("extra/nerve.jl");
 export
     nerve_1d,
     nerve_2d,
+    nerve_simplices,
+    simplices,
     min_intersection,
     percentage_intersection,
     jaccard_threshold;

@@ -127,22 +127,84 @@ result.triangles   # [(1,2,3)] — triple intersection {4} is non-empty
 ```
 """
 function nerve_2d(C::Vector)
-    n = length(C)
-    g = Graph(n)
-    triangles = NTuple{3,Int}[]
-    sets = [Set(c) for c in C]
-    for i in 1:n
-        for j in (i + 1):n
-            if !isdisjoint(sets[i], sets[j])
-                add_edge!(g, i, j)
-                for k in (j + 1):n
-                    if !isdisjoint(sets[j], sets[k]) &&
-                       any(x -> x in sets[j] && x in sets[k], C[i])
-                        push!(triangles, (i, j, k))
-                    end
-                end
-            end
+    layers = nerve_simplices(C, 2)
+    g = Graph(length(C))
+    if length(layers) >= 2
+        for edge in layers[2]
+            add_edge!(g, edge...)
         end
     end
+    triangles = length(layers) >= 3 ? NTuple{3,Int}[Tuple(s) for s in layers[3]] :
+        NTuple{3,Int}[]
     return (graph = g, triangles = triangles)
+end
+
+function _witness_subsets!(found::Set{NTuple{N,Int}}, sets, buffer, depth, start) where {N}
+    if depth > N
+        push!(found, ntuple(i -> buffer[i], Val(N)))
+        return nothing
+    end
+    @inbounds for i in start:(length(sets) - N + depth)
+        buffer[depth] = sets[i]
+        _witness_subsets!(found, sets, buffer, depth + 1, i + 1)
+    end
+    return nothing
+end
+
+function _nerve_layer(memberships, ::Val{N}) where {N}
+    found = Set{NTuple{N,Int}}()
+    buffer = Vector{Int}(undef, N)
+    for sets in memberships
+        _witness_subsets!(found, sets, buffer, 1, 1)
+    end
+    return collect.(sort!(collect(found)))
+end
+
+"""
+    nerve_simplices(cover, max_dim)
+
+Return the nerve layers through dimension `max_dim`, stopping at the first
+empty layer. Layer `d + 1` contains sorted vertex lists of dimension `d`.
+Every cover element has a vertex. A higher simplex requires a single
+observation shared by all its cover elements.
+"""
+function nerve_simplices(cover::AbstractVector, max_dim::Integer)
+    max_dim >= 0 || throw(ArgumentError("max_dim must be nonnegative"))
+    layers = [[[i] for i in 1:length(cover)]]
+    (isempty(cover) || max_dim == 0) && return layers
+    memberships = Dict{eltype(eltype(cover)),Vector{Int}}()
+    for (i, group) in enumerate(cover), point in group
+        ids = get!(Vector{Int}, memberships, point)
+        (isempty(ids) || last(ids) != i) && push!(ids, i)
+    end
+    witnesses = Set(values(memberships))
+    for d in 1:max_dim
+        layer = _nerve_layer(witnesses, Val(d + 1))
+        push!(layers, layer)
+        isempty(layer) && break
+    end
+    return layers
+end
+
+"""
+    simplices(complex, dim::Integer)
+
+Iterate over the simplices of dimension `dim` as tuples of vertex labels.
+A dimension absent from the complex has an empty iterator. Accepts a flat
+vector of simplex tuples or the result of [`nerve_2d`](@ref); other complex types
+can implement this interface without changing their storage.
+"""
+function simplices(complex::AbstractVector{<:Tuple}, dim::Integer)
+    return (s for s in complex if !isempty(s) && length(s) - 1 == dim)
+end
+
+function simplices(nerve::NamedTuple{(:graph,:triangles),<:Tuple{Graphs.AbstractGraph,AbstractVector}},
+        dim::Integer)
+    return dim == 2 ? (Tuple(t) for t in nerve.triangles) : simplices(nerve.graph, dim)
+end
+
+function simplices(graph::Graphs.AbstractGraph, dim::Integer)
+    dim == 0 && return ((v,) for v in Graphs.vertices(graph))
+    dim == 1 && return ((Graphs.src(e), Graphs.dst(e)) for e in Graphs.edges(graph))
+    return ()
 end
